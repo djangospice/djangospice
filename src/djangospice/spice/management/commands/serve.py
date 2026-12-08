@@ -1,6 +1,7 @@
 
-from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+
+from djangospice.spice.asgi import get_asgi_application
 
 
 class Command(BaseCommand):
@@ -25,6 +26,7 @@ class Command(BaseCommand):
 
         parser.add_argument("--access-log", action="store_true")
         parser.add_argument("--proxy-headers", action="store_true")
+
         parser.add_argument(
             "--forwarded-allow-ips",
             default="127.0.0.1",
@@ -37,29 +39,34 @@ class Command(BaseCommand):
         reload = options["reload"]
 
         if not 1 <= port <= 65535:
-            raise CommandError("Port must be between 1 and 65535.")
+            raise CommandError(
+                "Port must be between 1 and 65535."
+            )
 
         if workers < 1:
-            raise CommandError("Workers must be at least 1.")
+            raise CommandError(
+                "Workers must be at least 1."
+            )
 
         if reload and workers > 1:
             raise CommandError(
                 "--reload cannot be used with multiple workers."
             )
 
-        application = getattr(settings, "ASGI_APPLICATION", None)
-
-        if not application:
-            raise CommandError(
-                "ASGI_APPLICATION is not configured in Django settings."
-            )
-
         try:
+            application = get_asgi_application()
+
             import uvicorn
+
         except ImportError as exc:
             raise CommandError(
                 'Uvicorn is required. Install it with: '
                 'pip install "uvicorn[standard]"'
+            ) from exc
+
+        except Exception as exc:
+            raise CommandError(
+                f"Unable to resolve ASGI application: {exc}"
             ) from exc
 
         self.stdout.write(
