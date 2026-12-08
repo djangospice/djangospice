@@ -27,6 +27,7 @@ dependencies = [
     "asgiref>=3.12",
     "argon2-cffi>=25.1",
 	"fido2>=2.2.1",
+	"fonttools>=4.69",
     "hiredis>=3.5.0",
 	"jsonfield>=3.2.0",
     "redis>=8.2.0",
