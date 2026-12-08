@@ -1,0 +1,252 @@
+{% load i18n %}
+{% load django_tables2 %}
+<!-- ====================================================== -->
+<!-- DATA TABLE -->
+<!-- ====================================================== -->
+    <div class="w-full min-w-0 overflow-x-auto">
+
+        {% if table.paginated_rows|length > 0 %}
+            <table {{ table.attrs.as_html }} class="w-full divide-y divide-slate-200 text-left">
+
+                {% block table_head %}
+
+                    {% if show_header %}
+
+                    <thead {{ table.attrs.thead.as_html }} class="sticky top-0 z-20 bg-slate-50 shadow-sm">
+
+                        {% block table_head_row %}
+
+                        <tr class="border-b border-slate-200 bg-slate-100 text-sm font-semibold uppercase tracking-wider text-slate-500">
+
+                            {% if selectable %}
+
+                            <th class="sticky top-0 z-20 bg-slate-50 w-10 px-4 py-3 text-center">
+
+                                <input
+                                    type="checkbox"
+                                    data-action="toggle-all"
+                                    aria-label="{% trans 'Select all visible records' %}"
+                                    class="h-4 w-4 cursor-pointer rounded border-slate-300 text-primary-600 focus:ring-primary-500">
+
+                            </th>
+
+                            {% endif %}
+
+                            {% for column in table.columns %}
+
+                            {% block table_head_cell %}
+
+                            <th scope="col" class="sticky top-0 z-20 bg-slate-50 select-none whitespace-nowrap px-4 py-3">
+
+                                {% if column.orderable %}
+
+                                <a
+                                    {% if sortable %}
+                                    hx-get="{{ table_url }}{% querystring_replace table.prefixed_order_by_field=column.order_by_alias.next %}"
+                                    hx-target="{{ table_target }}"
+                                    hx-swap="outerHTML"
+                                    hx-push-url="false"
+                                    
+                                    {% endif %}
+                                    class="group inline-flex items-center gap-2 rounded-sm outline-none transition hover:text-blue-700 focus:ring-2 focus:ring-blue-200">
+
+                                    <span>{{ column.header }}</span>
+
+                                    <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center
+                                                rounded-md text-slate-500
+                                                transition-colors duration-150
+                                                group-hover:bg-slate-100 group-hover:text-slate-700
+                                                {% if column.is_ordered %}
+                                                    bg-blue-50 text-blue-600
+                                                    group-hover:bg-blue-100 group-hover:text-blue-700
+                                                {% endif %}">
+
+                                        {% if column.is_ordered %}
+
+                                            {% if column.order_by_alias.is_descending %}
+
+                                                <!-- Sorted descending -->
+                                                <svg class="h-4 w-4" viewBox="0 0 20 20"
+                                                    fill="currentColor" aria-hidden="true">
+                                                    <path fill-rule="evenodd"
+                                                        d="M10 3.25a.75.75 0 0 1 .75.75v10.19l3.22-3.22a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V4a.75.75 0 0 1 .75-.75Z"
+                                                        clip-rule="evenodd"/>
+                                                </svg>
+
+                                            {% else %}
+
+                                                <!-- Sorted ascending -->
+                                                <svg class="h-4 w-4" viewBox="0 0 20 20"
+                                                    fill="currentColor" aria-hidden="true">
+                                                    <path fill-rule="evenodd"
+                                                        d="M10 16.75a.75.75 0 0 1-.75-.75V5.81L6.03 9.03a.75.75 0 1 1-1.06-1.06l4.5-4.5a.75.75 0 0 1 1.06 0l4.5 4.5a.75.75 0 1 1-1.06 1.06l-3.22-3.22V16a.75.75 0 0 1-.75.75Z"
+                                                        clip-rule="evenodd"/>
+                                                </svg>
+
+                                            {% endif %}
+
+                                        {% else %}
+
+                                            <!-- Unsorted: bidirectional arrows -->
+                                            <svg class="h-4 w-4" viewBox="0 0 20 20"
+                                                fill="none" stroke="currentColor"
+                                                stroke-width="1.6" stroke-linecap="round"
+                                                stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M7 4v12m0-12L4.5 6.5M7 4l2.5 2.5"/>
+                                                <path d="M13 16V4m0 12l-2.5-2.5M13 16l2.5-2.5"/>
+                                            </svg>
+
+                                        {% endif %}
+
+                                    </span>
+
+
+                                </a>
+
+                                {% else %}
+
+                                    {{ column.header }}
+
+                                {% endif %}
+
+                            </th>
+
+                            {% endblock table_head_cell %}
+
+                            {% endfor %}
+
+                        </tr>
+
+                        {% endblock table_head_row %}
+
+                    </thead>
+
+                    {% endif %}
+
+                {% endblock table_head %}
+
+
+                {% block table_body %}
+
+                    <tbody {{ table.attrs.tbody.as_html }} class="divide-y divide-slate-200 text-sm font-normal text-slate-700">
+
+                        {% for row in table.paginated_rows %}
+
+                            {% replace_url row_url row.record.pk as resolved_url %}
+
+                            {% block table_row %}
+
+                                <tr
+                                    data-table-row
+                                    data-object-id="{{ row.record.pk}}"
+                                    
+                                    {% if row_url %}
+                                        hx-get="{{resolved_url}}"
+                                        hx-target="{{app_view}}"
+                                        hx-select="{{app_view}}"
+                                        hx-push-url="true"
+                                        data-navigation="true"
+                                        class="group cursor-pointer transition-colors duration-150 bg-white even:bg-slate-50 hover:bg-slate-100"
+                                    {% else %}
+                                        class="group transition-colors duration-150 bg-white even:bg-slate-50 hover:bg-slate-100"
+                                    {% endif %}>
+
+                                    {% if selectable %}
+
+                                    <td class="w-10 px-4 py-3 text-center">
+
+                                        <input
+                                            type="checkbox"
+                                            name="{{ objects_parameter }}"
+                                            value="{{ row.record.pk }}"
+                                            data-action="toggle-row"
+                                            data-row-checkbox
+                                            onclick="event.stopPropagation()"
+                                            aria-label="{% trans 'Select record' %}"
+                                            class="h-4 w-4 cursor-pointer rounded border-slate-300 text-primary-600 focus:ring-primary-500">
+
+                                    </td>
+
+                                    {% endif %}
+
+                                    {% for column, cell in row.items %}
+
+                                    {% block table_cell %}
+
+                                    <td {{ column.attrs.td.as_html }} class="px-4 py-3">
+
+                                        {% if column.localize == None %}
+                                            {{ cell }}
+                                        {% elif column.localize %}
+                                            {{ cell|localize }}
+                                        {% else %}
+                                            {{ cell|unlocalize }}
+                                        {% endif %}
+
+                                    </td>
+
+                                    {% endblock table_cell %}
+
+                                    {% endfor %}
+
+                                </tr>
+
+                            {% endblock table_row %}
+
+                        
+                        {% endfor %}
+
+                    </tbody>
+
+                {% endblock table_body %}
+
+            </table>
+        {% else %}
+
+            {% block table_empty %}
+            <div class="px-6 py-16 text-center">
+
+                <div class="mx-auto flex max-w-sm flex-col items-center gap-3">
+
+                    <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+
+                        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <circle cx="11" cy="11" r="7"/>
+                            <path d="m16 16 4 4"/>
+                        </svg>
+
+                    </span>
+
+                    <div class="space-y-1">
+
+                        <p class="font-semibold text-slate-800">
+                            {{ empty_message|default:_("No records found") }}
+                        </p>
+
+                        <p class="text-sm text-slate-500">
+                            {% trans "Try changing your search or filters." %}
+                        </p>
+
+                    </div>
+
+                    {% if search_term or current_letter %}
+
+                    <a
+                        hx-get="{{ table_url }}"
+                        hx-target="{{ table_target }}"
+                        hx-swap="outerHTML"
+                        hx-push-url="false"
+                        class="mt-1 text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline">
+                        {% trans "Clear search and filters" %}
+                    </a>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+            {% endblock table_empty %}
+
+        {% endif %}
+
+    </div>

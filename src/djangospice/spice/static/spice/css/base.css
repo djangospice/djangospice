@@ -1,0 +1,30 @@
+spice-app {
+	display: block;
+}
+
+spice-link, 
+spice-button, 
+spice-boost, 
+spice-nav {
+	display: contents;
+}
+
+spice-loading {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    height: 0.25rem;
+    background-color: #3b82f6;
+
+    opacity: 0;
+    transition: opacity 0.2s ease-in-out;
+    pointer-events: none;
+}
+
+spice-loading.htmx-request,
+body.htmx-request spice-loading,
+spice-loading.active {
+	opacity: 1;
+}

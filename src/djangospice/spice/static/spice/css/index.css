@@ -1,0 +1,8 @@
+/**
+ * Djangospice - Main Stylesheet Entry Point
+ */
+
+@import "./base.css";
+@import "./table.css";
+@import "./lookup.css";
+@import "./toast.css";

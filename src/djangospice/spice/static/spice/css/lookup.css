@@ -1,0 +1,508 @@
+
+/* ==========================================================================
+   Djangospice Lookup
+   Accessible, server-driven searchable select styling
+   ========================================================================== */
+
+.spice-lookup {
+    --spice-lookup-border-color: #ced4da;
+    --spice-lookup-border-focus: #86b7fe;
+    --spice-lookup-background: #fff;
+    --spice-lookup-text: #212529;
+    --spice-lookup-muted: #6c757d;
+    --spice-lookup-placeholder: #6c757d;
+    --spice-lookup-hover: #f8f9fa;
+    --spice-lookup-selected: #e9ecef;
+    --spice-lookup-highlight: #f1f3f5;
+    --spice-lookup-chip-background: #e9ecef;
+    --spice-lookup-chip-text: #212529;
+    --spice-lookup-danger: #dc3545;
+    --spice-lookup-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+
+    position: relative;
+    isolation: isolate;
+    z-index: 0;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.spice-lookup.is-open {
+    z-index: 10000;
+}
+
+.spice-lookup *,
+.spice-lookup *::before,
+.spice-lookup *::after {
+    box-sizing: border-box;
+}
+
+
+/* ==========================================================================
+   Native Django select
+   ========================================================================== */
+
+.spice-lookup__native {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+
+/* ==========================================================================
+   Shared control
+   Single-select and multi-select control container.
+   ========================================================================== */
+
+.spice-lookup__control {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+
+    width: 100%;
+    min-width: 0;
+    min-height: 2.5rem;
+    margin: 0;
+    padding: 0.375rem 2.5rem 0.375rem 0.625rem;
+
+    border: 1px solid var(--spice-lookup-border-color);
+    border-radius: 0.375rem;
+
+    background: var(--spice-lookup-background);
+    color: var(--spice-lookup-text);
+
+    cursor: text;
+
+    transition:
+        border-color 0.15s ease-in-out,
+        box-shadow 0.15s ease-in-out;
+}
+
+.spice-lookup__control:focus-within {
+    border-color: var(--spice-lookup-border-focus);
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.15);
+}
+
+.spice-lookup.is-open .spice-lookup__control {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+.spice-lookup.is-disabled .spice-lookup__control {
+    cursor: not-allowed;
+    opacity: 0.65;
+    background: var(--spice-lookup-hover);
+}
+
+
+/* ==========================================================================
+   Search input
+   ========================================================================== */
+
+.spice-lookup__input {
+    position: relative;
+    z-index: 1;
+
+    display: block;
+    flex: 1 1 80px;
+
+    width: auto;
+    min-width: 80px;
+    max-width: 100%;
+    min-height: 1.75rem;
+    margin: 0;
+    padding: 0.125rem 0;
+
+    border: 0;
+    border-radius: 0;
+    outline: none;
+
+    background: transparent;
+    color: var(--spice-lookup-text);
+
+    font: inherit;
+    line-height: 1.5;
+
+    appearance: none;
+    box-shadow: none;
+}
+
+.spice-lookup__input::placeholder {
+    color: var(--spice-lookup-placeholder);
+    opacity: 1;
+}
+
+.spice-lookup__input:focus {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+}
+
+.spice-lookup__input:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.spice-lookup__input::-webkit-search-cancel-button {
+    display: none;
+}
+
+
+/* ==========================================================================
+   Multiple selection
+   Tags and search input share the same flex container.
+   ========================================================================== */
+
+.spice-lookup__selection {
+    display: contents;
+}
+
+.spice-lookup__tag,
+.spice-lookup__chip {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.25rem 0.375rem 0.25rem 0.625rem;
+
+    border-radius: 999px;
+    background: var(--spice-lookup-chip-background);
+    color: var(--spice-lookup-chip-text);
+
+    font-size: 0.875rem;
+    line-height: 1.25;
+}
+
+.spice-lookup__tag {
+    gap: 0.25rem;
+}
+
+.spice-lookup__tag-label,
+.spice-lookup__chip-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.spice-lookup__tag-remove,
+.spice-lookup__chip-remove {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0 0 0 0.125rem;
+    padding: 0;
+
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--spice-lookup-muted);
+
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1;
+
+    cursor: pointer;
+}
+
+.spice-lookup__tag-remove:hover,
+.spice-lookup__chip-remove:hover {
+    color: var(--spice-lookup-danger);
+}
+
+.spice-lookup__tag-remove:focus-visible,
+.spice-lookup__chip-remove:focus-visible {
+    outline: 2px solid var(--spice-lookup-border-focus);
+    outline-offset: 1px;
+}
+
+
+/* ==========================================================================
+   Clear button
+   ========================================================================== */
+
+.spice-lookup__clear {
+    position: absolute;
+    top: 50%;
+    right: 0.625rem;
+    z-index: 3;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    padding: 0;
+
+    transform: translateY(-50%);
+
+    border: 0;
+    border-radius: 0.25rem;
+    background: transparent;
+    color: var(--spice-lookup-muted);
+
+    font-family: inherit;
+    font-size: 1.25rem;
+    font-weight: 400;
+    line-height: 1;
+
+    cursor: pointer;
+}
+
+.spice-lookup__clear:hover:not(:disabled) {
+    background: var(--spice-lookup-hover);
+    color: var(--spice-lookup-text);
+}
+
+.spice-lookup__clear:focus-visible {
+    outline: 2px solid var(--spice-lookup-border-focus);
+    outline-offset: 2px;
+}
+
+.spice-lookup__clear:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+
+/* ==========================================================================
+   Dropdown
+   ========================================================================== */
+
+.spice-lookup__dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 10001;
+
+    display: none;
+    max-height: 18rem;
+    margin: 0;
+    padding: 0;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+
+    border: 1px solid var(--spice-lookup-border-color);
+    border-top: 0;
+    border-bottom-right-radius: 0.375rem;
+    border-bottom-left-radius: 0.375rem;
+
+    background-color: var(--spice-lookup-background) !important;
+    background-image: none;
+    opacity: 1;
+    color: var(--spice-lookup-text);
+
+    box-shadow: var(--spice-lookup-shadow);
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+
+.spice-lookup.is-open .spice-lookup__dropdown {
+    display: block;
+}
+
+.spice-lookup.is-open .spice-lookup__dropdown,
+.spice-lookup.is-open .spice-lookup__dropdown * {
+    pointer-events: auto;
+}
+
+
+/* ==========================================================================
+   Options
+   ========================================================================== */
+
+.spice-lookup__option {
+    display: block;
+    width: 100%;
+    min-height: 2.5rem;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+
+    border: 0;
+    background-color: var(--spice-lookup-background);
+    color: var(--spice-lookup-text);
+
+    font: inherit;
+    line-height: 1.5;
+    text-align: left;
+    overflow-wrap: anywhere;
+
+    cursor: pointer;
+    user-select: none;
+}
+
+.spice-lookup__option:hover {
+    background: var(--spice-lookup-hover);
+}
+
+.spice-lookup__option.is-highlighted {
+    background: var(--spice-lookup-highlight);
+}
+
+.spice-lookup__option.is-selected {
+    background: var(--spice-lookup-selected);
+    font-weight: 500;
+}
+
+.spice-lookup__option.is-selected::before {
+    content: "✓";
+    display: inline-block;
+    width: 1.25rem;
+    margin-right: 0.25rem;
+}
+
+.spice-lookup__option.is-highlighted.is-selected {
+    background: var(--spice-lookup-selected);
+}
+
+
+/* ==========================================================================
+   Status row
+   ========================================================================== */
+
+.spice-lookup__status {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 10002;
+
+    display: none;
+    width: 100%;
+    min-height: 2.5rem;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+
+    border: 1px solid var(--spice-lookup-border-color);
+    border-top: 0;
+    border-radius: 0 0 0.375rem 0.375rem;
+
+    background-color: var(--spice-lookup-background) !important;
+    background-image: none;
+    opacity: 1;
+    color: var(--spice-lookup-muted);
+
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+
+    cursor: default;
+    user-select: none;
+    box-shadow: var(--spice-lookup-shadow);
+}
+
+.spice-lookup__status:not([hidden]) {
+    display: block;
+}
+
+.spice-lookup.is-open .spice-lookup__status:not([hidden]) {
+    border-top: 1px solid var(--spice-lookup-border-color);
+}
+
+
+/* ==========================================================================
+   Loading and error states
+   ========================================================================== */
+
+.spice-lookup.is-loading .spice-lookup__input,
+.spice-lookup.is-loading .spice-lookup__dropdown {
+    cursor: progress;
+}
+
+.spice-lookup.is-loading .spice-lookup__status:not([hidden]) {
+    color: var(--spice-lookup-muted);
+}
+
+.spice-lookup.has-error .spice-lookup__control {
+    border-color: var(--spice-lookup-danger);
+}
+
+.spice-lookup.has-error .spice-lookup__control:focus-within {
+    box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.15);
+}
+
+.spice-lookup.has-error .spice-lookup__status:not([hidden]) {
+    color: var(--spice-lookup-danger);
+}
+
+
+/* ==========================================================================
+   Disabled state
+   ========================================================================== */
+
+.spice-lookup.is-disabled .spice-lookup__clear {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.spice-lookup.is-disabled .spice-lookup__dropdown,
+.spice-lookup.is-disabled .spice-lookup__status {
+    display: none !important;
+}
+
+
+/* ==========================================================================
+   Keyboard accessibility
+   ========================================================================== */
+
+.spice-lookup__option:focus-visible {
+    outline: 2px solid var(--spice-lookup-border-focus);
+    outline-offset: -2px;
+}
+
+.spice-lookup__input:focus-visible,
+.spice-lookup__clear:focus-visible {
+    outline-offset: 2px;
+}
+
+
+/* ==========================================================================
+   Reduced motion
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+    .spice-lookup__control,
+    .spice-lookup__input {
+        transition: none;
+    }
+}
+
+
+/* ==========================================================================
+   Dark theme
+   ========================================================================== */
+
+@media (prefers-color-scheme: dark) {
+    .spice-lookup {
+        --spice-lookup-background: #212529;
+        --spice-lookup-text: #f8f9fa;
+        --spice-lookup-muted: #adb5bd;
+        --spice-lookup-placeholder: #adb5bd;
+        --spice-lookup-hover: #343a40;
+        --spice-lookup-selected: #495057;
+        --spice-lookup-highlight: #343a40;
+        --spice-lookup-chip-background: #495057;
+        --spice-lookup-chip-text: #f8f9fa;
+        --spice-lookup-border-color: #495057;
+    }
+}

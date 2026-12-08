@@ -1,0 +1,17 @@
+{% load django_tables2 %}
+{% load i18n l10n %}
+{% load widget_tweaks %}
+{% load static %}
+
+<div {{ widget.attrs }} data-table class="bg-white rounded-lg border border-slate-200 flex flex-col overflow-hidden">
+
+    {% include "table/_header.html" %}
+    {% include "table/_alphabet.html" %}
+    {% include "table/_bulk_actions.html" %}
+    {% include "table/_data_table.html" %}
+    {% include "table/_pagination.html" %}
+    {% include "table/_context_menu.html" %}
+    {% include "table/_exporting.html" %}
+
+   
+</div>

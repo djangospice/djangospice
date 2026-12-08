@@ -1,0 +1,89 @@
+[build-system]
+requires = ["hatchling>=1.24.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "djangospice"
+version = "0.1.0"
+description = "Application Runtime Framework for building Django apps."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+
+authors = [
+    { name = "Brian Simpokolwe", email = "briansimpokolwe@gmail.com" }
+]
+
+keywords = [
+    "django",
+    "djangospice",
+    "modular",
+    "framework",
+    "runtime"
+]
+
+dependencies = [
+    # Python Utilities
+    "asgiref>=3.12",
+    "argon2-cffi>=25.1",
+    "hiredis>=3.5.0",
+    "redis>=8.2.0",
+    "setuptools>=80.9",
+    "pillow>=13.0.0",
+    "PyJWT>=2.10.1",
+    "python-slugify>=9.1",
+    "tablib[all]>=3.10",
+    "openpyxl>=3.1",
+
+    # Django
+    "django>=6.0",
+
+    # CLI
+    "djangospice-cli>=0.1.0",
+
+    # API & Data Management
+    "djangorestframework>=3.18",
+    "django-allauth>=65.19.4",
+    "django-filter>=26.1",
+    "django-tables2>=2.7",
+    "django-model-utils>=5.0",
+
+    # Database
+    "psycopg[binary]>=3.3",
+
+    # Async & Realtime
+    "channels>=4.3",
+    "channels-redis>=4.3",
+
+    # Background Task Processing
+    "celery>=5.7",
+    "django-celery-beat>=2.9",
+    "django-celery-results>=2.6",
+    "croniter>=7.0.0",
+
+    # Caching & Infrastructure
+    "django-redis>=7.0.0",
+
+    # Data Import & Export
+    "django-import-export>=4.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-django",
+    "coverage",
+    "black",
+    "isort",
+    "ruff",
+]
+
+[project.urls]
+Homepage = "https://github.com/djangospice/djangospice"
+Documentation = "https://github.com/djangospice/djangospice#readme"
+Source = "https://github.com/djangospice/djangospice"
+Issues = "https://github.com/djangospice/djangospice/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/djangospice"]
+sources = ["src"]

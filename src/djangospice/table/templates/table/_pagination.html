@@ -1,0 +1,192 @@
+{% load i18n %}
+{% load django_tables2 %}
+{% load l10n %}
+    <!-- ====================================================== -->
+    <!-- PAGINATION -->
+    <!-- ====================================================== -->
+    
+    <div class="flex flex-col items-center justify-between gap-4 border-t border-slate-200 bg-white p-4  text-slate-600 sm:flex-row">
+
+        <!-- Pagination Information -->
+        <div class="font-medium">
+
+            {% if table.page and table.paginator.count %}
+
+                {% blocktrans with start=table.page.start_index end=table.page.end_index total=table.paginator.count %}
+                    Showing <span class="font-semibold text-slate-800">{{ start }} to {{ end }}</span> of <span class="font-semibold text-slate-800">{{ total }}</span> records
+                {% endblocktrans %}
+
+            {% else %}
+
+                <span class="font-semibold text-slate-800">
+                    {{ table.paginator.count|default:0 }}
+                </span>
+
+                {% trans "records" %}
+
+            {% endif %}
+
+        </div>
+
+        {% if current_letter %}
+
+        <span class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-1 text-sm font-semibold text-blue-600">
+            {% trans "Letter" %} {{ current_letter }}
+        </span>
+
+        {% endif %}
+
+        <div class="flex flex-wrap items-center justify-center gap-4">
+
+            <!-- Page Size -->
+            <div class="flex items-center gap-2">
+
+                <label for="pageSizeSelect" class="whitespace-nowrap text-slate-500">
+                    {% trans "Rows per page:" %}
+                </label>
+
+                <select
+                    id="pageSizeSelect"
+                    name="{{ page_size_parameter }}"
+                    hx-get="{{ table_url }}"
+                    hx-trigger="change"
+                    hx-target="{{ table_target }}"
+                    hx-swap="outerHTML"
+                    hx-push-url="false"
+                    class="!w-auto !rounded-lg !border-slate-300 !px-2 !py-1.5 text-sm focus:!border-primary-500 focus:!ring-primary-100">
+
+                    {% for size in page_size_options %}
+
+                    <option value="{{ size }}" {% if size == page_size %}selected{% endif %}>
+                        {{ size }}
+                    </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+
+            <!-- Page Navigation -->
+            {% if table.page and table.paginator.num_pages > 1 %}
+
+            <nav class="flex items-center gap-1 text-sm" aria-label="{% trans 'Pagination' %}">
+
+                <!-- First Page -->
+                {% if table.page.has_previous %}
+
+                <a
+                    hx-get="{{ table_url }}{% querystring_replace table.prefixed_page_field=1 %}"
+                    hx-target="{{ table_target }}"
+                    hx-swap="outerHTML"
+                    hx-push-url="false"
+                    aria-label="{% trans 'First page' %}"
+                    title="{% trans 'First page' %}"
+                    class="btn-icon h-8 w-8 border border-slate-300">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
+                    </svg>
+                </a>
+
+                {% endif %}
+
+
+                <!-- Previous Page -->
+                {% if table.page.has_previous %}
+
+                <a
+                    hx-get="{{ table_url }}{% querystring_replace table.prefixed_page_field=table.page.previous_page_number %}"
+                    hx-target="{{ table_target }}"
+                    hx-swap="outerHTML"
+                    hx-push-url="false"
+                    aria-label="{% trans 'Previous page' %}"
+                    title="{% trans 'Previous page' %}"
+                    class="btn-icon h-8 w-8 border border-slate-300">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                </a>
+
+                {% endif %}
+
+
+                <!-- Page Numbers -->
+                <div class="flex items-center gap-1 px-1">
+
+                    {% for p in table.page|table_page_range:table.paginator %}
+
+                        {% if p == '...' %}
+
+                        <span class="px-2 text-sm text-slate-400" aria-hidden="true">
+                            …
+                        </span>
+
+                        {% else %}
+
+                        <a
+                            hx-get="{{ table_url }}{% querystring_replace table.prefixed_page_field=p %}"
+                            hx-target="{{ table_target }}"
+                            hx-swap="outerHTML"
+                            hx-push-url="false"
+                            {% if p == table.page.number %}aria-current="page"{% endif %}
+                            class="inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm font-medium transition
+                                {% if p == table.page.number %}
+                                    btn btn-primary btn-sm text-white shadow-sm
+                                {% else %}
+                                    text-slate-600 hover:bg-slate-100 hover:text-slate-900
+                                {% endif %}">
+                            {{ p }}
+                        </a>
+
+                        {% endif %}
+
+                    {% endfor %}
+
+                </div>
+
+
+                <!-- Next Page -->
+                {% if table.page.has_next %}
+
+                <a
+                    hx-get="{{ table_url }}{% querystring_replace table.prefixed_page_field=table.page.next_page_number %}"
+                    hx-target="{{ table_target }}"
+                    hx-swap="outerHTML"
+                    hx-push-url="false"
+                    aria-label="{% trans 'Next page' %}"
+                    title="{% trans 'Next page' %}"
+                    class="btn-icon h-8 w-8 border border-slate-300">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                    </svg>
+                </a>
+
+                {% endif %}
+
+
+                <!-- Last Page -->
+                {% if table.page.has_next %}
+
+                <a
+                    hx-get="{{ table_url }}{% querystring_replace table.prefixed_page_field=table.paginator.num_pages %}"
+                    hx-target="{{ table_target }}"
+                    hx-swap="outerHTML"
+                    hx-push-url="false"
+                    aria-label="{% trans 'Last page' %}"
+                    title="{% trans 'Last page' %}"
+                    class="btn-icon h-8 w-8 border border-slate-300">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/>
+                    </svg>
+                </a>
+
+                {% endif %}
+
+            </nav>
+
+            {% endif %}
+
+        </div>
+
+    </div>
