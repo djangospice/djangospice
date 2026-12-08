@@ -51,6 +51,9 @@ dependencies = [
     "django-tables2>=2.7",
     "django-model-utils>=5.0",
 
+    # Security
+    "django-captcha-kit>=1.1.0",
+
     # Database
     "psycopg[binary]>=3.3",
 
