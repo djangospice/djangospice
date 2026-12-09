@@ -20,24 +20,5 @@ def dispatch_scheduled_tasks():
 
     dispatcher = get_scheduler_dispatcher()
 
-    report = dispatcher.dispatch()
-
-    # logger.info(
-    #     "Scheduler cycle completed: evaluated=%s due=%s "
-    #     "dispatched=%s skipped=%s failed=%s",
-    #     report.evaluated,
-    #     report.due,
-    #     report.dispatched,
-    #     report.skipped,
-    #     report.failed,
-    # )
-
-    # return {
-    #     "evaluated": report.evaluated,
-    #     "due": report.due,
-    #     "dispatched": report.dispatched,
-    #     "skipped": report.skipped,
-    #     "failed": report.failed,
-    # }
-
+    dispatcher.dispatch()
 
