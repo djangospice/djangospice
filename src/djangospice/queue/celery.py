@@ -57,6 +57,6 @@ class CeleryAdapter:
                 JobPersistence.dispatch_failed(job.id, exc)
                 JobLifecycle.dispatch_failed(job,exception=exc)
                 logger.exception("Failed to dispatch job %s.", job.id)
-                raise
+                
 
         transaction.on_commit(publish)
