@@ -168,10 +168,14 @@ export class Sidebar {
             return;
         }
 
-        // Sidebar backdrop
-        if (e.target.closest('[data-sidebar-backdrop]')) {
-            this.close();
-        }
+        // No active sidebar
+        if (!this.activeSidebar) return;
+
+        // Click inside sidebar
+        if (this.activeSidebar.contains(e.target)) return;
+
+        // Click outside sidebar (mobile and desktop)
+        this.close();
     };
 
     /**

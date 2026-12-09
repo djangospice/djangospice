@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from djangospice.core.serializable import Serializable
+
 
 @dataclass(frozen=True, slots=True)
-class Permission:
+class Permission(Serializable):
     codename: str
     name: str
     description: str = ""

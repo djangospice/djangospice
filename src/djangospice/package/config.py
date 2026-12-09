@@ -233,3 +233,18 @@ class AppConfig(DjangoAppConfig):
             *default,
             *self.app_permissions,
         ]
+
+
+    def to_dict(self) -> dict:
+        """Return application metadata as a dictionary."""
+
+        return {
+            "app_name": self.app_name,
+            "app_label": self.label,
+            "app_key": self.app_key,
+            "app_title": self.verbose_name,
+            "app_version": self.app_version,
+            "app_package": self.app_package,
+            "app_description": self.app_description,
+        }
+
