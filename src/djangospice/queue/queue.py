@@ -9,8 +9,7 @@ class Queue:
 
     @classmethod
     def push(cls, job: Queueable, queue: str | None = None, priority: int | None = None, countdown: int | None = None,   eta :datetime | None = None) -> JobHandle:
-
-        queue = queue or job.queue
+        
         priority = priority or job.priority
         countdown = countdown or job.countdown
         eta = eta or job.eta
