@@ -18,8 +18,6 @@ class Queueable(Serializable):
     progress tracking, retry configuration and cancellation checks.
     """
 
-    queue: ClassVar[str] = "djangospice_queue"
-
     # Queueable configuration
     name: ClassVar[str | None] = None
     priority: ClassVar[int | None] = None
