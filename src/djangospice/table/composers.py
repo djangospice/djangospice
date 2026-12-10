@@ -7,7 +7,7 @@ import django_filters
 
 from django_filters.filterset import filterset_factory
 from django.db.models import Q, QuerySet
-from djangospice.filters.filter import DynamicFilter
+from djangospice.filters.filterset import FilterSet
 
 from .fields import TableField
 from .resolver import TableResolver
@@ -114,7 +114,7 @@ class FilterComposer:
         return filterset_factory(
             model=self.model,
             fields=self.filter_fields,
-            filterset=DynamicFilter
+            filterset=FilterSet
         )
 
     def compose(self, queryset: QuerySet[Any]) -> django_filters.FilterSet | None:

@@ -224,7 +224,7 @@ class ModelFormBuilder:
         self.inlines = list(inlines or ())
         self.auto_inlines = auto_inlines
 
-    def build(self, name="DynamicModelForm"):
+    def build(self, name="ModelForm"):
         return modelform_factory(
             model=self.model,
             form=self.form,

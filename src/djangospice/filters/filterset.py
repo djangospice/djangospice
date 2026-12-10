@@ -16,7 +16,7 @@ class OptionFilter(django_filters.FilterSet):
         fields = ["id", "name", "value", "slug", "code"]
 
 
-class DynamicFilter(django_filters.FilterSet):
+class FilterSet(django_filters.FilterSet):
 
     @classmethod
     def filter_for_lookup(cls, field, lookup_type):

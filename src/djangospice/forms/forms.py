@@ -1,12 +1,12 @@
 
 from django import forms
-from django.forms.models import ModelFormMetaclass, fields_for_model
+from django.forms import models
 
 from .helpers import create_form_field
 from .meta import get_meta_options
 
 
-class DynamicModelFormMetaclass(ModelFormMetaclass):
+class ModelFormMetaclass(models.ModelFormMetaclass):
 
     def __new__(mcs, name, bases, attrs):
 
@@ -41,7 +41,7 @@ class DynamicModelFormMetaclass(ModelFormMetaclass):
         if meta_fields == "__all__":
             meta_fields = None
 
-        generated_fields = fields_for_model(
+        generated_fields = models.fields_for_model(
             model,
             fields=meta_fields,
             exclude=meta_options.get("exclude"),
@@ -82,7 +82,7 @@ class DynamicModelFormMetaclass(ModelFormMetaclass):
         return new_class
 
 
-class DynamicModelForm(forms.ModelForm, metaclass=DynamicModelFormMetaclass):
+class ModelForm(forms.ModelForm, metaclass=ModelFormMetaclass):
     """ModelForm with dynamic fields and inline formset support."""
 
     @classmethod
