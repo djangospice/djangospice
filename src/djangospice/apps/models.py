@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from django.db import models
-from djangospice.db.models import BaseModel
+from djangospice.db.models import Model
 
 
 class AppStatus(models.TextChoices):
@@ -24,7 +24,7 @@ class AppAction(models.TextChoices):
     ROLLBACK = "rollback", "Rollback"
 
 
-class AppInstance(BaseModel):
+class AppInstance(Model):
     key = models.CharField(max_length=255, unique=True)
     name = models.CharField(max_length=255)
     app_label = models.CharField(max_length=100, blank=True, null=True)
@@ -57,7 +57,7 @@ class AppInstance(BaseModel):
         return self.status == AppStatus.INSTALLED
 
 
-class AppDependency(BaseModel):
+class AppDependency(Model):
     app = models.ForeignKey(
         AppInstance,
         on_delete=models.CASCADE,
@@ -80,7 +80,7 @@ class AppDependency(BaseModel):
         return f"{self.app.key} -> {self.dependency_key} {self.version_specifier}".strip()
 
 
-class AppInstallation(BaseModel):
+class AppInstallation(Model):
     app = models.ForeignKey(
         AppInstance,
         on_delete=models.CASCADE,

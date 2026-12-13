@@ -2,12 +2,12 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from djangospice.db.models import BaseModel
+from djangospice.db.models import Model
 from djangospice.notification.enums import ActionStatus
 from .notification import Notification
 
 
-class NotificationAction(BaseModel):
+class NotificationAction(Model):
     """An executable action attached to a notification."""
 
     notification = models.ForeignKey(

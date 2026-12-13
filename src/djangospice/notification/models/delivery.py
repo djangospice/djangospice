@@ -5,13 +5,13 @@ from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from djangospice.db.models import BaseModel
+from djangospice.db.models import Model
 from djangospice.notification.enums import Channel, DeliveryStatus
 
 from .notification import Notification
 
 
-class NotificationDelivery(BaseModel):
+class NotificationDelivery(Model):
     """
     Tracks the delivery lifecycle of a notification through
     an individual delivery channel.

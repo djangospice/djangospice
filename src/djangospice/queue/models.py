@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from djangospice.db.models import BaseModel
+from djangospice.db.models import Model
 from django.db import models
 
 from .enums import JobStatus
 
 
-class Job(BaseModel):
+class Job(Model):
     """Persistent record of a dispatched job."""
 
     job_name = models.CharField(max_length=255)

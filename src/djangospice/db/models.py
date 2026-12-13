@@ -12,6 +12,7 @@ from model_utils.models import TimeStampedModel, UUIDModel
 from django.db import models
 from django.core.exceptions import ValidationError
 from djangospice.core.datatypes import DataType
+from djangospice.db.queryset import Manager, QuerySet
 from djangospice.sequence.mixins import SequenceMixin
 from .mixins import SerializesModels
 
@@ -150,153 +151,7 @@ class FileFields(models.Model):
         super().delete(*args, **kwargs)
 
 
-class PermissionModelBase(models.base.ModelBase):
-    DEFAULT_ACTIONS = ["view", "add", "change", "delete"]
-
-    def __new__(cls, name, bases, attrs):
-        meta = attrs.get("Meta", None)
-
-        # Collect permissions safely
-        generated_permissions = []
-
-        # -------------------------------------------------
-        # 1 Only add custom permissions (NOT CRUD)
-        # -------------------------------------------------
-        perms_class = attrs.get("Permissions", None)
-
-        if perms_class:
-            for attr_name, value in perms_class.__dict__.items():
-                if not attr_name.startswith("_"):
-                    codename = f"{value}_{name.lower()}"
-                    label = f"Can {value} {name.lower()}s"
-                    generated_permissions.append((codename, label))
-
-        # -------------------------------------------------
-        # 2 Inject into Meta without overriding existing
-        # -------------------------------------------------
-        if generated_permissions:
-            if meta:
-                existing = getattr(meta, "permissions", [])
-                meta.permissions = list(existing) + generated_permissions
-            else:
-                class Meta:
-                    permissions = generated_permissions
-                attrs["Meta"] = Meta
-
-        return super().__new__(cls, name, bases, attrs)
-
-
-class PermissionModel(models.Model, metaclass=PermissionModelBase):
-    class Meta:
-        abstract = True
-
-
-class BaseModel(SerializesModels, UUIDModel, TimeStampedModel, DirtyFields, FileFields, PermissionModel):
-
-    class Meta:
-        abstract = True
-
-  
-class OptionModel(BaseModel, SequenceMixin):
-    SEPARATOR = "_"
-    name = models.CharField(max_length=255, unique=True)
-    value = models.CharField(max_length=255, blank=True, null=True)
-    slug = models.SlugField(max_length=255, blank=True, null=True)
-    code = models.CharField(max_length=255, blank=True, null=True)
-    description = models.CharField(max_length=255, blank=True, null=True)
-    is_active = models.BooleanField(default=True)
-    is_visible = models.BooleanField(default=True)
-
-    class Meta:
-        abstract = True
-        ordering = ["seq_number"]
-
-    def __str__(self) -> str:
-        if self.description:
-            return self.description
-        else:
-            return self.value
-
-    
-    def __getattr__(self, name):
-        option = self.get_option(name)
-        return option
-    
-    def equals(self, option):
-        if isinstance(option, OptionModel):
-            return self.pk == option.pk
-        elif isinstance(option, str):
-            if self.name.lower() == option.lower():
-                return True
-            
-            try:
-                option_instance = self.get_option(option)
-                if isinstance(option_instance, OptionModel):
-                    return self.pk == option_instance.pk
-                else:
-                    # Handle the case where option_instance is not an OptionModel
-                    raise ValueError(f"The provided option '{option}' is not a valid OptionModel instance.")
-            except Exception as e:
-                # Handle potential errors from get_option method
-                raise ValueError(f"Error getting option instance: {e}")
-        else:
-            # If option is neither OptionModel nor string
-            raise TypeError(f"Expected OptionModel or string, got {type(option).__name__} instead.")
-
-    
-    def save(self, *args, **kwargs):
-        self.slug = slugify(self.name, separator=self.SEPARATOR)
-        self.name = str(self.name).upper()
-        if not self.value:
-            # Convert NAME_CONSTANT to human-readable value
-            self.value = self.name.replace("_", " ").title()
-        super().save(*args, **kwargs)
-
-    @classmethod
-    def get_option(cls, name):
-        # Attempt to find an object by name
-        instance = cls.objects.filter(name=name).first()
-
-        if instance:
-            return instance
-
-        # If not found, try to find by slug
-        instance = cls.objects.filter(slug=name).first()
-
-        if instance:
-            return instance
-        
-        # If not found, try to find by code
-        instance = cls.objects.filter(code=name).first()
-
-        if instance:
-            return instance
-
-        # If still not found, generate slug and search again
-        slug = slugify(name, separator=cls.SEPARATOR)
-        instance = cls.objects.filter(slug=slug).first()
-
-        if instance:
-            return instance
-
-        # If no instance is found, raise an AttributeError
-        raise AttributeError(f"{cls.__name__} object has no option '{name}'")
-
-    @classmethod
-    def get_value(cls, name):
-        option = cls.get_option(name)
-        return option.value
-    
-    @classmethod
-    def get_choices(cls):
-        return cls.objects.all()
-    
-    @classmethod
-    def get_active_choices(cls):
-        return cls.objects.filter(is_visible=True)
-
-
-class Versionable(BaseModel):
+class Versionable(models.Model):
     version_number = models.CharField(max_length=20, help_text="Version number should be in the form 'X.Y.Z' (example: 1.0.0)")
     version_year = models.CharField(max_length=100, blank=True, null=True)
     effective_from = models.DateField(blank=True, null=True)
@@ -406,7 +261,346 @@ class Versionable(BaseModel):
         super().save(*args, **kwargs)
 
 
-class BaseConfig(UUIDModel):
+class PermissionMetaclass(models.base.ModelBase):
+    DEFAULT_ACTIONS = ["view", "add", "change", "delete"]
+
+    def __new__(cls, name, bases, attrs):
+        meta = attrs.get("Meta", None)
+
+        # Collect permissions safely
+        generated_permissions = []
+
+        # -------------------------------------------------
+        # 1 Only add custom permissions (NOT CRUD)
+        # -------------------------------------------------
+        perms_class = attrs.get("Permissions", None)
+
+        if perms_class:
+            for attr_name, value in perms_class.__dict__.items():
+                if not attr_name.startswith("_"):
+                    codename = f"{value}_{name.lower()}"
+                    label = f"Can {value} {name.lower()}s"
+                    generated_permissions.append((codename, label))
+
+        # -------------------------------------------------
+        # 2 Inject into Meta without overriding existing
+        # -------------------------------------------------
+        if generated_permissions:
+            if meta:
+                existing = getattr(meta, "permissions", [])
+                meta.permissions = list(existing) + generated_permissions
+            else:
+                class Meta:
+                    permissions = generated_permissions
+                attrs["Meta"] = Meta
+
+        return super().__new__(cls, name, bases, attrs)
+
+
+class ActiveRecord(models.Model):
+    objects = Manager()
+
+    class Meta:
+        abstract = True
+
+    @classmethod
+    def query(cls) -> QuerySet:
+        return cls.objects.all()
+
+    @classmethod
+    def all(cls):
+        return cls.query()
+
+    # Retrieval
+
+    @classmethod
+    def find(cls, pk):
+        return cls.query().find(pk)
+
+    @classmethod
+    def find_or_fail(cls, pk):
+        return cls.query().find_or_fail(pk)
+
+    @classmethod
+    def first(cls):
+        return cls.query().first()
+
+    @classmethod
+    def first_or_fail(cls):
+        return cls.query().first_or_fail()
+
+    @classmethod
+    def last(cls):
+        return cls.query().last()
+
+    @classmethod
+    def latest(cls, *fields):
+        return cls.query().latest(*fields)
+
+    @classmethod
+    def oldest(cls, *fields):
+        return cls.query().oldest(*fields)
+
+    # Conditions
+
+    @classmethod
+    def where(cls, *args, **kwargs):
+        return cls.query().where(*args, **kwargs)
+
+    @classmethod
+    def or_where(cls, *args, **kwargs):
+        return cls.query().or_where(*args, **kwargs)
+
+    @classmethod
+    def where_not(cls, *args, **kwargs):
+        return cls.query().where_not(*args, **kwargs)
+
+    @classmethod
+    def where_any(cls, *conditions):
+        return cls.query().where_any(*conditions)
+
+    @classmethod
+    def where_all(cls, *conditions):
+        return cls.query().where_all(*conditions)
+
+    @classmethod
+    def where_in(cls, field, values):
+        return cls.query().where_in(field, values)
+
+    @classmethod
+    def where_not_in(cls, field, values):
+        return cls.query().where_not_in(field, values)
+
+    @classmethod
+    def where_between(cls, field, start, end):
+        return cls.query().where_between(field, start, end)
+
+    @classmethod
+    def where_not_between(cls, field, start, end):
+        return cls.query().where_not_between(field, start, end)
+
+    @classmethod
+    def where_null(cls, field):
+        return cls.query().where_null(field)
+
+    @classmethod
+    def where_not_null(cls, field):
+        return cls.query().where_not_null(field)
+
+    # Conditional queries
+
+    @classmethod
+    def when(cls, condition, callback, default=None):
+        return cls.query().when(condition, callback, default)
+
+    @classmethod
+    def unless(cls, condition, callback, default=None):
+        return cls.query().unless(condition, callback, default)
+
+    # Relationships
+
+    @classmethod
+    def where_has(cls, relation, condition=None):
+        return cls.query().where_has(relation, condition)
+
+    @classmethod
+    def where_doesnt_have(cls, relation, condition=None):
+        return cls.query().where_doesnt_have(relation, condition)
+
+    @classmethod
+    def with_related(cls, *relations):
+        return cls.query().with_related(*relations)
+
+    @classmethod
+    def with_(cls, *relations):
+        return cls.query().with_(*relations)
+
+    # Subqueries
+
+    @classmethod
+    def where_exists(cls, queryset):
+        return cls.query().where_exists(queryset)
+
+    @classmethod
+    def where_doesnt_exist(cls, queryset):
+        return cls.query().where_doesnt_exist(queryset)
+
+    # Ordering
+
+    @classmethod
+    def order_by(cls, *fields):
+        return cls.query().order_by(*fields)
+
+    @classmethod
+    def order_by_asc(cls, *fields):
+        return cls.query().order_by_asc(*fields)
+
+    @classmethod
+    def order_by_desc(cls, *fields):
+        return cls.query().order_by_desc(*fields)
+
+    @classmethod
+    def in_random_order(cls):
+        return cls.query().in_random_order()
+
+    # Pagination
+
+    @classmethod
+    def paginate(cls, per_page=15):
+        return cls.query().paginate(per_page)
+
+    # Creation
+
+    @classmethod
+    def create(cls, **attributes):
+        return cls.objects.create(**attributes)
+
+    @classmethod
+    def get_or_create(cls, defaults=None, **attributes):
+        return cls.objects.get_or_create(
+            defaults=defaults,
+            **attributes,
+        )
+
+    @classmethod
+    def update_or_create(cls, defaults=None, **attributes):
+        return cls.objects.update_or_create(
+            defaults=defaults,
+            **attributes,
+        )
+
+    @classmethod
+    def first_or_create(cls, defaults=None, **attributes):
+        return cls.query().first_or_create(
+            defaults=defaults,
+            **attributes,
+        )
+
+    @classmethod
+    def first_or_new(cls, defaults=None, **attributes):
+        return cls.query().first_or_new(
+            defaults=defaults,
+            **attributes,
+        )
+
+
+class PermissionModel(models.Model, metaclass=PermissionMetaclass):
+    class Meta:
+        abstract = True
+
+
+class BaseModel(SerializesModels, UUIDModel, TimeStampedModel, DirtyFields, FileFields, PermissionModel, ActiveRecord):
+
+    class Meta:
+        abstract = True
+  
+
+class Option(BaseModel, SequenceMixin):
+    SEPARATOR = "_"
+    name = models.CharField(max_length=255, unique=True)
+    value = models.CharField(max_length=255, blank=True, null=True)
+    slug = models.SlugField(max_length=255, blank=True, null=True)
+    code = models.CharField(max_length=255, blank=True, null=True)
+    description = models.CharField(max_length=255, blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+    is_visible = models.BooleanField(default=True)
+
+    class Meta:
+        abstract = True
+        ordering = ["seq_number"]
+
+    def __str__(self) -> str:
+        if self.description:
+            return self.description
+        else:
+            return self.value
+
+    
+    def __getattr__(self, name):
+        option = self.get_option(name)
+        return option
+    
+    def equals(self, option):
+        if isinstance(option, Option):
+            return self.pk == option.pk
+        elif isinstance(option, str):
+            if self.name.lower() == option.lower():
+                return True
+            
+            try:
+                option_instance = self.get_option(option)
+                if isinstance(option_instance, Option):
+                    return self.pk == option_instance.pk
+                else:
+                    # Handle the case where option_instance is not an Option
+                    raise ValueError(f"The provided option '{option}' is not a valid Option instance.")
+            except Exception as e:
+                # Handle potential errors from get_option method
+                raise ValueError(f"Error getting option instance: {e}")
+        else:
+            # If option is neither Option nor string
+            raise TypeError(f"Expected Option or string, got {type(option).__name__} instead.")
+
+    
+    def save(self, *args, **kwargs):
+        self.slug = slugify(self.name, separator=self.SEPARATOR)
+        self.name = str(self.name).upper()
+        if not self.value:
+            # Convert NAME_CONSTANT to human-readable value
+            self.value = self.name.replace("_", " ").title()
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get_option(cls, name):
+        # Attempt to find an object by name
+        instance = cls.objects.filter(name=name).first()
+
+        if instance:
+            return instance
+
+        # If not found, try to find by slug
+        instance = cls.objects.filter(slug=name).first()
+
+        if instance:
+            return instance
+        
+        # If not found, try to find by code
+        instance = cls.objects.filter(code=name).first()
+
+        if instance:
+            return instance
+
+        # If still not found, generate slug and search again
+        slug = slugify(name, separator=cls.SEPARATOR)
+        instance = cls.objects.filter(slug=slug).first()
+
+        if instance:
+            return instance
+
+        # If no instance is found, raise an AttributeError
+        raise AttributeError(f"{cls.__name__} object has no option '{name}'")
+
+    @classmethod
+    def get_value(cls, name):
+        option = cls.get_option(name)
+        return option.value
+    
+    @classmethod
+    def get_choices(cls):
+        return cls.objects.all()
+    
+    @classmethod
+    def get_active_choices(cls):
+        return cls.objects.filter(is_visible=True)
+
+
+class Model(BaseModel):
+
+    class Meta:
+        abstract = True
+  
+
+class Config(UUIDModel):
    
     name = models.CharField(max_length=255, unique=True, help_text="Configuration item name, must be unique")
     label = models.CharField(max_length=255, blank=True, null=True,help_text="Optional display label for this setting")
@@ -501,4 +695,5 @@ class BaseConfig(UUIDModel):
         """Set the default value and ensure its formatted correctly for storage."""
         self.default = self.format_value(value, self.type)
         self.save()
+
 

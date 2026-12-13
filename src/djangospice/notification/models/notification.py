@@ -7,7 +7,7 @@ from django.contrib.contenttypes.fields import GenericForeignKey  # noqa
 from django.contrib.contenttypes.models import ContentType
 from django.utils.translation import gettext_lazy as _
 
-from djangospice.db.models import BaseModel
+from djangospice.db.models import Model
 
 from djangospice.notification.enums import ActionStatus
 from djangospice.notification.utils import id2slug
@@ -15,7 +15,7 @@ from djangospice.notification.utils import id2slug
 from .queryset import NotificationQuerySet
 
 
-class Notification(BaseModel):
+class Notification(Model):
     """
     Action model describing the actor acting out a verb (on an optional
     target).

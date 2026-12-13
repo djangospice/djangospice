@@ -141,10 +141,10 @@ The application infrastructure provides a consistent foundation for building mod
 Provides reusable Django model abstractions and common database infrastructure.
 
 ```python
-from djangospice.db.models import BaseModel
+from djangospice.db.models import Model
 
 
-class Customer(BaseModel):
+class Customer(Model):
     name = models.CharField(max_length=255)
 ```
 
@@ -364,10 +364,10 @@ A billing module can define its own domain models using Djangospice abstractions
 
 ```python
 from django.db import models
-from djangospice.db.models import BaseModel
+from djangospice.db.models import Model
 
 
-class Invoice(BaseModel):
+class Invoice(Model):
     number = models.CharField(
         max_length=50,
         unique=True,

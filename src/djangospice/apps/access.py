@@ -5,7 +5,6 @@ from django.contrib.auth.models import Permission
 from django.db.models import (
     CharField,
     Exists,
-    F,
     OuterRef,
     Q,
     QuerySet,
