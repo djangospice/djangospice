@@ -23,3 +23,7 @@ class Queue:
 
         return JobDispatcher.dispatch(job=job, options=options)
 
+
+    @classmethod
+    def get(cls, job_id: str) -> JobHandle:
+        return JobHandle(job_id)

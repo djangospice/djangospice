@@ -108,3 +108,7 @@ class Notification:
     def to_push(self, user) -> PushMessage | None:
         """Build a mobile push notification payload."""
         return None
+
+    def notify(self, users):
+        from .notifier import Notifier
+        return Notifier.send(users=users, notification=self)

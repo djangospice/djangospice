@@ -41,3 +41,4 @@ class AuthenticatableManager(UserManager):
     
     def count_active(self):
         return self.get_active().count()
+

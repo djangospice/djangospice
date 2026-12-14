@@ -25,3 +25,4 @@ def subscribe(subscriber_cls: Type[EventSubscriber]):
     instance.subscribe()
 
     return subscriber_cls
+

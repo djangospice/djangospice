@@ -68,3 +68,5 @@ class EventRegistry:
     @classmethod
     def clear(cls) -> None:
         cls._registry.clear()
+
+

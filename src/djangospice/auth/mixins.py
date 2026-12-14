@@ -41,3 +41,5 @@ class RedirectAuthenticated:
             return redirect(reverse("account_redirect"))
 
         return super().dispatch(request, *args, **kwargs)
+
+

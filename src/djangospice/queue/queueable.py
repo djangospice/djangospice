@@ -130,3 +130,5 @@ class Queueable(Serializable):
     def dispatch(self):
         from .queue import Queue
         Queue.push(self)
+
+

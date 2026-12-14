@@ -107,6 +107,23 @@ class JobHandle:
             if isinstance(info, dict):
                 return info
         return None
+    
+    @property
+    def progress(self) -> dict[str, Any]:
+        info = self.running_info or {}
+
+        current = info.get("current", 0)
+        total = info.get("total", 0)
+
+        return {
+            "current": current,
+            "total": total,
+            "percent": info.get(
+                "percent",
+                round((current / total) * 100, 2) if total else 0,
+            ),
+            "message": info.get("message", ""),
+        }
 
     @property
     def result(self) -> Any | None:

@@ -53,7 +53,6 @@ def authenticated_required(view_func, *, json_only=False):
         view_func,
         allow_authenticated=False,
         allow_staff=True,
-        allow_client=True,
         json_only=json_only,
     )
 

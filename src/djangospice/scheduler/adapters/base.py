@@ -43,3 +43,4 @@ class ScheduleTypeAdapter(ABC):
                 f"schedule type '{definition.schedule_type}'. "
                 f"Expected '{self.schedule_type}'."
             )
+

@@ -32,8 +32,8 @@ class UserAccountAdapter(DefaultAccountAdapter):
 
         return (
             Mail.to(email)
-            .subject_template(subject, context)
-            .text_template(message, context)
+            .subject(subject, context)
+            .template(message, context)
             .queue()
         )
 
@@ -49,4 +49,5 @@ class UserAccountAdapter(DefaultAccountAdapter):
             emailconfirmation,
             signup,
         )
+
 

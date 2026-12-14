@@ -106,3 +106,4 @@ class JobAdapter(ScheduleTypeAdapter):
             handle=handle,
             reason="queued",
         )
+

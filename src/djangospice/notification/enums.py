@@ -32,15 +32,6 @@ class DeliveryStatus(models.TextChoices):
     RETRY = "RETRY", "Retrying"
     CANCELLED = "CANCELLED", "Cancelled"
     
-    
-class Platform(models.TextChoices):
-    ANDROID = "ANDROID", "Android"
-    IOS = "IOS", "iOS"
-    WINDOWS = "WINDOWS", "Windows"
-    MACOS = "MACOS", "macOS"
-    LINUX = "LINUX", "Linux"
-    WEB = "WEB", "Web"
-
 
 class ActionStatus(models.TextChoices):
     PENDING = "pending", "Pending"

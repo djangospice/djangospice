@@ -100,3 +100,5 @@ class ReauthenticateForm(AllauthReauthenticateForm):
     authenticated security workflow.
     """
     pass
+
+

@@ -119,7 +119,7 @@ class MailMessage(Serializable):
     # Sender
     # ------------------------------------------------------------------
 
-    def from_(self, address: str, name: Optional[str] = None):
+    def sender(self, address: str, name: Optional[str] = None):
         self._from_email = (
             f"{name} <{address}>" if name else address
         )
@@ -128,10 +128,6 @@ class MailMessage(Serializable):
     # ------------------------------------------------------------------
     # Message content
     # ------------------------------------------------------------------
-
-    def subject(self, subject: str):
-        self._subject = subject
-        return self
 
     def text(self, content: str):
         self._text_content = content
@@ -142,27 +138,30 @@ class MailMessage(Serializable):
         return self
 
     def template(self, template_name: str, context: Optional[Mapping[str, Any]] = None, *, using: Optional[str] = None):
-        self._html_content = render_to_string(
+        content = render_to_string(
             template_name,
             context=context or {},
             using=using,
         )
+
+        if Path(template_name).suffix.lower() in {".txt", ".text"}:
+            self._text_content = content
+        else:
+            self._html_content = content
+
         return self
 
-    def text_template(self, template_name: str, context: Optional[Mapping[str, Any]] = None, *, using: Optional[str] = None):
-        self._text_content = render_to_string(
-            template_name,
-            context=context or {},
-            using=using,
-        )
-        return self
-
-    def subject_template(self, template_name: str, context: Optional[Mapping[str, Any]] = None, *, using: Optional[str] = None):
-        self._subject = render_to_string(
-            template_name,
+    def subject( self, subject: str, context: Optional[Mapping[str, Any]] = None, *, using: Optional[str] = None):
+        content = render_to_string(
+            subject,
             context=context or {},
             using=using,
         ).strip()
+
+        if Path(subject).suffix.lower() in {".txt", ".text"}:
+            self._subject = content
+        else:
+            self._subject = subject
 
         return self
 

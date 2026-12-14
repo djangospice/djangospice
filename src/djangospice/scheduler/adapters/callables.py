@@ -73,3 +73,5 @@ class CallableAdapter(ScheduleTypeAdapter):
             dispatched=True,
             reason="callable_executed",
         )
+
+

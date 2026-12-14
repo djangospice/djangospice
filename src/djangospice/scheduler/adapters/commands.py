@@ -81,3 +81,4 @@ class CommandAdapter(ScheduleTypeAdapter):
             dispatched=True,
             reason=f"command_executed:{command}",
         )
+

@@ -20,10 +20,6 @@ class Mailable:
         """
         return self
 
-    def subject(self, subject: str):
-        self._message.subject(subject)
-        return self
-
     def text(self, content: str):
         self._message.text(content)
         return self
@@ -40,9 +36,9 @@ class Mailable:
         )
         return self
 
-    def subject_template(self, template_name: str, context: Optional[Mapping[str, Any]] = None, *,  using: Optional[str]):
-        self._message.subject_template(
-            template_name,
+    def subject(self, subject: str, context: Optional[Mapping[str, Any]] = None, *,  using: Optional[str] = None):
+        self._message.subject(
+            subject,
             context,
             using=using,
         )
@@ -64,8 +60,8 @@ class Mailable:
         self._message.headers(headers)
         return self
 
-    def from_(self, address: str, name: Optional[str] = None):
-        self._message.from_(address, name)
+    def sender(self, address: str, name: Optional[str] = None):
+        self._message.sender(address, name)
         return self
 
     def reply_to(self, recipients):
@@ -88,3 +84,4 @@ class Mailable:
             f"{self.__class__.__name__}.build() must return "
             "a Mailable, MailMessage, or None-compatible self."
         )
+

@@ -40,3 +40,4 @@ class Actionable(Executable):
                 "class_name": self.identity.class_name,
             },
         )
+

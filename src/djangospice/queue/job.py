@@ -5,3 +5,5 @@ from .reportable import Reportable
 
 class Job(Queueable, Reportable, ShouldQueue):
     pass
+
+
