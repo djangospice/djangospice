@@ -1,6 +1,6 @@
 from rest_framework import viewsets
 from .paginators import Pagination
-
+from .scoping import ScopedQuerySetMixin
 
 class OptionModelViewSet(viewsets.ModelViewSet):
     """
@@ -12,5 +12,5 @@ class OptionModelViewSet(viewsets.ModelViewSet):
     ordering = ["name"]
 
 
-class BaseModelViewSet(viewsets.ModelViewSet):
+class BaseModelViewSet(ScopedQuerySetMixin, viewsets.ModelViewSet):
     pagination_class = Pagination

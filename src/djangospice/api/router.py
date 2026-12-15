@@ -4,64 +4,114 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from drf_spectacular.utils import extend_schema
+from rest_framework import api_settings
+from rest_framework.permissions import BasePermission
 from rest_framework.routers import BaseRouter, DefaultRouter
 
-from .permissions import ApiModelPermissions
+from .permissions import ModelPermission
 
 
 class APIRouter(DefaultRouter):
     """
-    DjangoSpice API router.
+    Djangospice API router.
 
     Features:
         - Model-based route registration.
         - Automatic API permissions.
         - OpenAPI tags.
         - Router composition.
-        - Duplicate route detection.
+        - Duplicate route and basename detection.
         - Registration metadata.
     """
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-        self.registered: list[dict] = []
+        self._registration_metadata: dict[str, dict] = {}
 
     # ---------------------------------------------------------
     # Registration
     # ---------------------------------------------------------
+
+    @property
+    def registered(self) -> list[dict]:
+        """Return metadata for all registered ViewSets."""
+        records = []
+
+        for prefix, viewset, basename in self.registry:
+            model = self._get_viewset_model(viewset)
+
+            metadata = {
+                "prefix": prefix,
+                "app_label": model._meta.app_label if model else None,
+                "model_name": model._meta.model_name if model else None,
+                "viewset": viewset,
+                "basename": basename,
+            }
+
+            metadata.update(
+                self._registration_metadata.get(prefix, {})
+            )
+
+            records.append(metadata)
+
+        return records
 
     def register(
         self,
         prefix: str,
         viewset,
         basename: str | None = None,
+        *,
+        permission_classes=None,
+        swagger_tags: Iterable[str] | None = None,
     ) -> None:
         """
         Register a ViewSet.
 
-        All registrations, including ordinary DRF registrations,
-        participate in duplicate detection.
+        Duplicate prefixes and basenames are rejected.
+        ViewSet configuration is applied through an isolated
+        subclass to avoid mutating the supplied class.
         """
-
         prefix = self._normalize_prefix(prefix)
 
-        if self._is_registered(prefix):
-            raise ValueError(
-                f"Duplicate API route prefix: {prefix!r}"
-            )
+        self._validate_viewset(viewset)
+
+        basename = (
+            basename
+            if basename is not None
+            else self.get_default_basename(viewset)
+        )
+
+        self._validate_registration(prefix, basename)
+
+        prepared_viewset = self._prepare_viewset(
+            viewset,
+            permission_classes=permission_classes,
+            swagger_tags=swagger_tags,
+        )
 
         super().register(
             prefix,
-            viewset,
+            prepared_viewset,
             basename=basename,
         )
 
         self._record(
             prefix,
-            viewset,
+            prepared_viewset,
             basename,
         )
+
+        metadata = {}
+
+        if swagger_tags:
+            metadata["swagger_tags"] = list(
+                [swagger_tags]
+                if isinstance(swagger_tags, str)
+                else swagger_tags
+            )
+
+        self._registration_metadata[prefix] = metadata
 
     def register_model(
         self,
@@ -74,7 +124,7 @@ class APIRouter(DefaultRouter):
         swagger_tags: Iterable[str] | None = None,
     ) -> None:
         """
-        Register a ViewSet using its application and model names.
+        Register a ViewSet using application and model names.
 
         Example:
             router.register_model(
@@ -86,25 +136,24 @@ class APIRouter(DefaultRouter):
         Route:
             /students/student/
         """
+        if not app_label or not model_name:
+            raise ValueError(
+                "app_label and model_name are required."
+            )
 
         prefix = f"{app_label}/{model_name}"
-
-        self._configure_permissions(
-            viewset,
-            permission_classes,
-        )
-
-        if swagger_tags:
-            tags = list(swagger_tags or [app_label.capitalize()])
-            viewset = extend_schema(tags=tags)(viewset)
 
         self.register(
             prefix,
             viewset,
-            basename=basename or model_name,
+            basename=(
+                basename if basename is not None else model_name
+            ),
+            permission_classes=permission_classes,
+            swagger_tags=swagger_tags,
         )
 
-        self.registered[-1].update(
+        self._registration_metadata[prefix].update(
             {
                 "app_label": app_label,
                 "model_name": model_name,
@@ -115,27 +164,25 @@ class APIRouter(DefaultRouter):
         self,
         viewset,
         *,
+        model=None,
         basename: str | None = None,
         permission_classes=None,
         swagger_tags: Iterable[str] | None = None,
     ) -> None:
         """
-        Automatically register a ViewSet from its queryset model.
+        Automatically register a ViewSet using its model.
+
+        The model can be inferred from queryset or serializer_class.
+        Supply model explicitly when neither exposes it.
         """
+        self._validate_viewset(viewset)
 
-        queryset = getattr(viewset, "queryset", None)
-
-        if queryset is None:
-            raise ValueError(
-                f"{viewset.__name__} must define a queryset "
-                "to auto-register."
-            )
-
-        model = getattr(queryset, "model", None)
+        model = model or self._get_viewset_model(viewset)
 
         if model is None:
             raise ValueError(
-                f"{viewset.__name__}.queryset must expose a model."
+                f"Cannot determine the model for "
+                f"{viewset.__name__}. Supply model explicitly."
             )
 
         self.register_model(
@@ -158,15 +205,17 @@ class APIRouter(DefaultRouter):
         namespace: str | None = None,
     ) -> None:
         """
-        Include routes from another DRF router.
+        Include registrations from another router.
 
-        Preserves route prefixes and basenames.
+        Namespace adds a URL path prefix. It does not create
+        a Django URL namespace.
+
+        All prefixes and basenames are validated before
+        registrations are added.
         """
-
         if not isinstance(other_router, BaseRouter):
             raise TypeError(
-                "other_router must be an instance of "
-                "rest_framework.routers.BaseRouter."
+                "other_router must be a BaseRouter instance."
             )
 
         if other_router is self:
@@ -174,55 +223,85 @@ class APIRouter(DefaultRouter):
                 "A router cannot include itself."
             )
 
+        namespace = (
+            self._normalize_prefix(namespace)
+            if namespace
+            else ""
+        )
+
         source_metadata = {
             item["prefix"]: item
-            for item in getattr(
-                other_router,
-                "registered",
-                [],
-            )
+            for item in getattr(other_router, "registered", [])
         }
 
-        for prefix, viewset, basename in other_router.registry:
+        existing_prefixes = {
+            prefix.casefold()
+            for prefix, _, _ in self.registry
+        }
 
-            original_prefix = self._normalize_prefix(prefix)
+        existing_basenames = {
+            basename.casefold()
+            for _, _, basename in self.registry
+        }
 
-            if namespace:
-                prefix = (
-                    f"{namespace.strip('/')}/"
-                    f"{original_prefix}"
-                )
-            else:
-                prefix = original_prefix
+        pending = []
+
+        # Validate every registration before changing this router.
+        for original_prefix, viewset, basename in other_router.registry:
+            original_prefix = self._normalize_prefix(
+                original_prefix
+            )
+
+            prefix = (
+                f"{namespace}/{original_prefix}"
+                if namespace and original_prefix
+                else namespace or original_prefix
+            )
 
             prefix = self._normalize_prefix(prefix)
 
-            if self._is_registered(prefix):
+            self._validate_viewset(viewset)
+
+            if prefix.casefold() in existing_prefixes:
                 raise ValueError(
                     f"Duplicate API route prefix: {prefix!r}"
                 )
 
-            self._configure_permissions(viewset)
+            if basename.casefold() in existing_basenames:
+                raise ValueError(
+                    f"Duplicate API basename: {basename!r}"
+                )
 
+            existing_prefixes.add(prefix.casefold())
+            existing_basenames.add(basename.casefold())
+
+            pending.append(
+                (original_prefix, prefix, viewset, basename)
+            )
+
+        # Commit after successful validation.
+        for original_prefix, prefix, viewset, basename in pending:
             self.register(
                 prefix,
                 viewset,
                 basename=basename,
             )
 
-            metadata = source_metadata.get(original_prefix)
+            source = source_metadata.get(original_prefix)
 
-            if metadata:
-                self.registered[-1].update(
-                    {
-                        key: value
-                        for key, value in metadata.items()
-                        if key not in {
-                            "prefix",
-                            "viewset",
-                            "basename",
-                        }
+            if source:
+                additional_metadata = {
+                    key: value
+                    for key, value in source.items()
+                    if key not in {
+                        "prefix",
+                        "viewset",
+                        "basename",
                     }
+                }
+
+                self._registration_metadata[prefix].update(
+                    additional_metadata
                 )
 
     def include(
@@ -231,10 +310,7 @@ class APIRouter(DefaultRouter):
         *,
         namespace: str | None = None,
     ) -> None:
-        """
-        Include multiple routers.
-        """
-
+        """Include multiple routers."""
         for other_router in routers:
             self.include_router(
                 other_router,
@@ -242,61 +318,142 @@ class APIRouter(DefaultRouter):
             )
 
     # ---------------------------------------------------------
-    # Permissions
+    # ViewSet preparation
     # ---------------------------------------------------------
 
-    def _configure_permissions(
+    @staticmethod
+    def _validate_viewset(viewset) -> None:
+        if not isinstance(viewset, type):
+            raise TypeError("viewset must be a class.")
+
+    def _prepare_viewset(
         self,
         viewset,
+        *,
         permission_classes=None,
-    ) -> None:
+        swagger_tags=None,
+    ):
+        """
+        Prepare an isolated ViewSet subclass.
 
-        if permission_classes is not None:
-            viewset.permission_classes = permission_classes
+        The original ViewSet class is never modified.
+        """
+        if permission_classes is None:
+            current_permissions = getattr(
+                viewset,
+                "permission_classes",
+                None,
+            )
 
-        elif not getattr(viewset, "permission_classes", None):
-            viewset.permission_classes = [
-                ApiModelPermissions,
-            ]
+            if current_permissions is api_settings.DEFAULT_PERMISSION_CLASSES:
+                permission_classes = [ModelPermission]
+            else:
+                permission_classes = current_permissions
+
+        if permission_classes is None:
+            permission_classes = [ModelPermission]
+
+        if isinstance(permission_classes, type):
+            permission_classes = [permission_classes]
+
+        if not isinstance(permission_classes, (list, tuple)):
+            raise TypeError(
+                "permission_classes must be a class, list or tuple."
+            )
+
+        for permission in permission_classes:
+            if not isinstance(permission, type) or not issubclass(
+                permission,
+                BasePermission,
+            ):
+                raise TypeError(
+                    "Every permission must inherit from BasePermission."
+                )
+
+        tags = None
+
+        if swagger_tags:
+            tags = (
+                [swagger_tags]
+                if isinstance(swagger_tags, str)
+                else list(swagger_tags)
+            )
+
+        attrs = {
+            "__module__": viewset.__module__,
+            "permission_classes": list(permission_classes),
+        }
+
+        prepared = type(
+            f"{viewset.__name__}APIRegistration",
+            (viewset,),
+            attrs,
+        )
+
+        if tags:
+            prepared = extend_schema(tags=tags)(prepared)
+
+        return prepared
 
     # ---------------------------------------------------------
-    # Metadata
+    # Registration metadata
     # ---------------------------------------------------------
 
     def _record(
         self,
         prefix: str,
         viewset,
-        basename: str | None,
+        basename: str,
     ) -> None:
+        self._registration_metadata.setdefault(prefix, {})
 
-        model = getattr(
-            getattr(viewset, "queryset", None),
-            "model",
+    @staticmethod
+    def _get_viewset_model(viewset):
+        """Infer the model from a ViewSet."""
+        queryset = getattr(viewset, "queryset", None)
+        model = getattr(queryset, "model", None)
+
+        if model is not None:
+            return model
+
+        serializer_class = getattr(
+            viewset,
+            "serializer_class",
             None,
         )
 
-        self.registered.append(
-            {
-                "prefix": prefix,
-                "app_label": (
-                    model._meta.app_label if model else None
-                ),
-                "model_name": (
-                    model._meta.model_name if model else None
-                ),
-                "viewset": viewset,
-                "basename": basename,
-            }
+        serializer_meta = getattr(
+            serializer_class,
+            "Meta",
+            None,
         )
 
+        return getattr(serializer_meta, "model", None)
+
     # ---------------------------------------------------------
-    # Utilities
+    # Validation and utilities
     # ---------------------------------------------------------
+
+    def _validate_registration(
+        self,
+        prefix: str,
+        basename: str,
+    ) -> None:
+        if self._is_registered(prefix):
+            raise ValueError(
+                f"Duplicate API route prefix: {prefix!r}"
+            )
+
+        if any(
+            existing_basename.casefold() == basename.casefold()
+            for _, _, existing_basename in self.registry
+        ):
+            raise ValueError(
+                f"Duplicate API basename: {basename!r}"
+            )
 
     @staticmethod
     def _normalize_prefix(prefix: str) -> str:
-
         if not isinstance(prefix, str):
             raise TypeError(
                 "API route prefix must be a string."
@@ -309,7 +466,6 @@ class APIRouter(DefaultRouter):
         )
 
     def _is_registered(self, prefix: str) -> bool:
-
         normalized = prefix.casefold()
 
         return any(
