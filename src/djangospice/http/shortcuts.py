@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 from django.http import JsonResponse
-from django.core.serializers.json import DjangoJSONEncoder
 from djangospice.http.headers import HTMXHeaders
 
 from .response import Response
