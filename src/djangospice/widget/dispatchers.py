@@ -23,3 +23,5 @@ class HttpDispatcher(Dispatcher[Widget]):
             return self.executable.method_not_allowed()
 
         return handler()
+
+
