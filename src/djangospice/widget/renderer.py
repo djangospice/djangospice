@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from django.template.loader import render_to_string
 from django.utils.safestring import SafeString, mark_safe
 
 from djangospice.html.skeleton import Skeleton
-from djangospice.utils import get_template_name
 from djangospice.widget.placeholder import WidgetPlaceholder
 
 from .cache import WidgetCache
@@ -78,7 +76,6 @@ class WidgetRenderer:
 
     def invalidate_cache(self) -> None:
         WidgetCache.delete(self.widget)
-
 
 
 def render(widget) -> SafeString:
