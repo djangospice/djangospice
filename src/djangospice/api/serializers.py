@@ -12,7 +12,7 @@ from .relationship import Relationship
 
 
 
-class GenericRelatedField(serializers.RelatedField):
+class RelatedField(serializers.RelatedField):
     """
     Read-only representation of a generic related object.
     """
