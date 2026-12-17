@@ -26,9 +26,17 @@ export class LiveComponent {
     }
 
     initialize() {
+        if (this.destroyed || !this.element) {
+            return this;
+        }
+
         this.captureInitialState();
+
         this.runtime.register(this);
+
         this.element.dataset.liveInitialized = "true";
+
+        return this;
     }
 
     getElements(root = this.element, selector = "*") {
@@ -38,13 +46,17 @@ export class LiveComponent {
             elements.push(root);
         }
 
-        elements.push(...root.querySelectorAll(selector));
+        elements.push(
+            ...(root.querySelectorAll?.(selector) || [])
+        );
 
         return elements;
     }
 
     belongsToComponent(element) {
-        return this.runtime.getComponentRoot(element) === this.element;
+        return (
+            this.runtime.getComponentRoot(element) === this.element
+        );
     }
 
     getModelInputs() {
@@ -54,8 +66,18 @@ export class LiveComponent {
         );
     }
 
-    captureInitialState() {
-        for (const input of this.getModelInputs()) {
+    captureInitialState(root = this.element) {
+        if (this.destroyed) {
+            return;
+        }
+
+        const inputs = this.getElements(root, "*");
+
+        for (const input of inputs) {
+            if (!this.belongsToComponent(input)) {
+                continue;
+            }
+
             const model = this.runtime.getModelDirective(input);
 
             if (!model) {
@@ -71,6 +93,7 @@ export class LiveComponent {
             this.initialValues.set(input, {
                 value: input.value,
                 checked: input.checked,
+
                 selectedOptions: input.tagName === "SELECT"
                     ? Array.from(input.options)
                         .map((option, index) =>
@@ -78,6 +101,8 @@ export class LiveComponent {
                         )
                         .filter(index => index !== -1)
                     : [],
+
+                modelValue: value,
             });
         }
     }
@@ -86,74 +111,141 @@ export class LiveComponent {
         const preserved = new Map();
         const occurrences = new Map();
 
-        const inputs = this.element.querySelectorAll(
+        const inputs = this.getElements(
+            this.element,
             "input, textarea, select"
         );
 
         for (const input of inputs) {
-            if (!LiveDirectives.has(input, "live:input")) {
+            if (
+                !this.belongsToComponent(input) ||
+                !LiveDirectives.has(input, "live:input")
+            ) {
                 continue;
             }
 
-            const identity = input.id ||
-                `${input.tagName}:${input.name}:${input.type || ""}`;
+            const identity = this.getInputIdentity(input);
 
             const index = occurrences.get(identity) || 0;
+
             occurrences.set(identity, index + 1);
 
             const key = `${identity}:${index}`;
 
             preserved.set(key, {
-                value: input.value,
+                value: input.type === "file"
+                    ? null
+                    : input.value,
+
                 checked: input.checked,
+
+                selectedOptions: input.tagName === "SELECT"
+                    ? Array.from(input.options)
+                        .map((option, optionIndex) =>
+                            option.selected ? optionIndex : -1
+                        )
+                        .filter(optionIndex => optionIndex !== -1)
+                    : [],
+
                 focused: document.activeElement === input,
-                selectionStart: input.selectionStart,
-                selectionEnd: input.selectionEnd,
+
+                selectionStart: this.getSelectionPosition(
+                    input,
+                    "selectionStart"
+                ),
+
+                selectionEnd: this.getSelectionPosition(
+                    input,
+                    "selectionEnd"
+                ),
             });
         }
 
         return preserved;
     }
 
+    getInputIdentity(input) {
+        return input.id ||
+            `${input.tagName}:${input.name}:${input.type || ""}`;
+    }
+
+    getSelectionPosition(input, property) {
+        try {
+            return typeof input[property] === "number"
+                ? input[property]
+                : null;
+        } catch {
+            return null;
+        }
+    }
+
     restorePreservedInputs(preserved) {
+        if (!preserved || this.destroyed) {
+            return;
+        }
+
         const occurrences = new Map();
 
-        const inputs = this.element.querySelectorAll(
+        const inputs = this.getElements(
+            this.element,
             "input, textarea, select"
         );
 
         for (const input of inputs) {
-            if (!LiveDirectives.has(input, "live:input")) {
+            if (
+                !this.belongsToComponent(input) ||
+                !LiveDirectives.has(input, "live:input")
+            ) {
                 continue;
             }
 
-            const identity = input.id ||
-                `${input.tagName}:${input.name}:${input.type || ""}`;
+            const identity = this.getInputIdentity(input);
 
             const index = occurrences.get(identity) || 0;
+
             occurrences.set(identity, index + 1);
 
-            const key = `${identity}:${index}`;
-            const previous = preserved.get(key);
+            const previous = preserved.get(
+                `${identity}:${index}`
+            );
 
             if (!previous) {
                 continue;
             }
 
-            input.value = previous.value;
+            if (input.type !== "file") {
+                input.value = previous.value;
+            }
+
             input.checked = previous.checked;
+
+            if (input.tagName === "SELECT") {
+                for (
+                    let optionIndex = 0;
+                    optionIndex < input.options.length;
+                    optionIndex++
+                ) {
+                    input.options[optionIndex].selected =
+                        previous.selectedOptions.includes(optionIndex);
+                }
+            }
 
             if (previous.focused) {
                 input.focus({ preventScroll: true });
 
                 if (
+                    typeof input.setSelectionRange === "function" &&
                     previous.selectionStart !== null &&
                     previous.selectionEnd !== null
                 ) {
-                    input.setSelectionRange(
-                        previous.selectionStart,
-                        previous.selectionEnd
-                    );
+                    try {
+                        input.setSelectionRange(
+                            previous.selectionStart,
+                            previous.selectionEnd
+                        );
+                    } catch {
+                        // Unsupported input types cannot restore selection.
+                    }
                 }
             }
         }
@@ -189,8 +281,14 @@ export class LiveComponent {
             return selected?.value ?? null;
         }
 
-        if (input.tagName === "SELECT" && input.multiple) {
-            return Array.from(input.selectedOptions, option => option.value);
+        if (
+            input.tagName === "SELECT" &&
+            input.multiple
+        ) {
+            return Array.from(
+                input.selectedOptions,
+                option => option.value
+            );
         }
 
         if (input.type === "file") {
@@ -203,26 +301,38 @@ export class LiveComponent {
     }
 
     resetInput(input) {
+        if (!input || !this.belongsToComponent(input)) {
+            return;
+        }
+
         const initial = this.initialValues.get(input);
 
         if (!initial) {
             return;
         }
 
-        input.value = initial.value;
+        if (input.type !== "file") {
+            input.value = initial.value;
+        }
+
         input.checked = initial.checked;
 
         if (input.tagName === "SELECT") {
-            for (let index = 0; index < input.options.length; index++) {
+            for (
+                let index = 0;
+                index < input.options.length;
+                index++
+            ) {
                 input.options[index].selected =
-                    initial.selectedOptions?.includes(index) || false;
+                    initial.selectedOptions.includes(index);
             }
         }
 
         const eventName =
             input.tagName === "SELECT" ||
             input.type === "checkbox" ||
-            input.type === "radio"
+            input.type === "radio" ||
+            input.type === "file"
                 ? "change"
                 : "input";
 
@@ -240,7 +350,9 @@ export class LiveComponent {
                 return;
             }
 
-            if (Object.prototype.hasOwnProperty.call(data, key)) {
+            if (
+                Object.prototype.hasOwnProperty.call(data, key)
+            ) {
                 data[key] = Array.isArray(data[key])
                     ? [...data[key], value]
                     : [data[key], value];
@@ -253,6 +365,10 @@ export class LiveComponent {
     }
 
     async update(field, value) {
+        if (this.destroyed) {
+            return;
+        }
+
         this.pendingUpdates[field] = value;
 
         try {
@@ -276,11 +392,11 @@ export class LiveComponent {
     }
 
     schedule(key, delay, callback) {
-        const previous = this.debounceTimers.get(key);
-
-        if (previous) {
-            clearTimeout(previous);
+        if (this.destroyed) {
+            return;
         }
+
+        this.cancelScheduled(key);
 
         const timer = setTimeout(() => {
             this.debounceTimers.delete(key);
@@ -296,13 +412,17 @@ export class LiveComponent {
     cancelScheduled(key) {
         const timer = this.debounceTimers.get(key);
 
-        if (timer) {
+        if (timer !== undefined) {
             clearTimeout(timer);
             this.debounceTimers.delete(key);
         }
     }
 
     async call(action, params = [], kwargs = {}) {
+        if (this.destroyed) {
+            return;
+        }
+
         return this.request({
             action,
             params,
@@ -311,6 +431,10 @@ export class LiveComponent {
     }
 
     async submit(action, form) {
+        if (this.destroyed) {
+            return;
+        }
+
         return this.request({
             action,
             params: [],
@@ -320,20 +444,29 @@ export class LiveComponent {
     }
 
     async validateField(input) {
-        if (!input || !this.belongsToComponent(input)) {
+        if (
+            !input ||
+            !this.belongsToComponent(input) ||
+            this.destroyed
+        ) {
             return null;
         }
 
-        const validation = this.runtime.getValidationDirective(input);
-        const model = this.runtime.getModelDirective(input);
+        const validation =
+            this.runtime.getValidationDirective(input);
 
-        const fieldName = validation?.field || model?.field;
+        const model =
+            this.runtime.getModelDirective(input);
+
+        const fieldName =
+            validation?.field || model?.field || input.name;
 
         if (!fieldName) {
             return null;
         }
 
-        const form = input.form || this.element.querySelector("form");
+        const form =
+            input.form || this.element.querySelector("form");
 
         if (!form) {
             return null;
@@ -356,7 +489,7 @@ export class LiveComponent {
     }
 
     updateValidationMessages(result) {
-        if (!result) {
+        if (!result || this.destroyed) {
             return;
         }
 
@@ -365,7 +498,8 @@ export class LiveComponent {
             : null;
 
         const errors = result.errors || [];
-        const nonFieldErrors = result.non_field_errors || [];
+        const nonFieldErrors =
+            result.non_field_errors || [];
 
         if (result.field) {
             this.renderErrors(result.field, errors);
@@ -378,15 +512,22 @@ export class LiveComponent {
         );
 
         if (field) {
-            field.setAttribute("aria-invalid", String(invalid));
+            field.setAttribute(
+                "aria-invalid",
+                String(Boolean(errors.length))
+            );
 
             field.closest(".live-field")
-                ?.classList.toggle("has-errors", invalid);
+                ?.classList.toggle(
+                    "has-errors",
+                    Boolean(errors.length)
+                );
         }
     }
 
     renderErrors(fieldName, messages = []) {
-        const container = this.findErrorContainer(fieldName);
+        const container =
+            this.findErrorContainer(fieldName);
 
         if (!container) {
             return;
@@ -396,7 +537,9 @@ export class LiveComponent {
 
         for (const message of messages) {
             const item = document.createElement("li");
+
             item.textContent = String(message);
+
             container.appendChild(item);
         }
 
@@ -405,7 +548,8 @@ export class LiveComponent {
 
     findField(fieldName) {
         return this.getModelInputs().find(input => {
-            const model = this.runtime.getModelDirective(input);
+            const model =
+                this.runtime.getModelDirective(input);
 
             return model?.field === fieldName;
         }) || this.getElements(this.element, "*").find(input => {
@@ -445,11 +589,14 @@ export class LiveComponent {
                 const response = await fetch(this.url, {
                     method: "POST",
                     credentials: "same-origin",
+
                     headers: {
                         "Content-Type": "application/json",
                         "X-Requested-With": "XMLHttpRequest",
-                        "X-CSRFToken": this.runtime.getCsrfToken(),
+                        "X-CSRFToken":
+                            this.runtime.getCsrfToken(),
                     },
+
                     body: JSON.stringify({
                         live: true,
                         snapshot: this.snapshot,
@@ -484,7 +631,9 @@ export class LiveComponent {
 
                 if (result.snapshot) {
                     this.snapshot = result.snapshot;
-                    this.element.dataset.liveSnapshot = result.snapshot;
+
+                    this.element.dataset.liveSnapshot =
+                        result.snapshot;
                 }
 
                 if (result.state) {
@@ -492,10 +641,15 @@ export class LiveComponent {
                 }
 
                 if (result.validation) {
-                    this.updateValidationMessages(result.validation);
+                    this.updateValidationMessages(
+                        result.validation
+                    );
                 }
 
-                if (!options.preserveDOM && result.html) {
+                if (
+                    !options.preserveDOM &&
+                    result.html
+                ) {
                     this.replaceHTML(result.html);
                 }
 
@@ -512,19 +666,28 @@ export class LiveComponent {
                         error,
                     });
 
-                    console.error("[Djangospice Live]", error);
+                    console.error(
+                        "[Djangospice Live]",
+                        error
+                    );
                 }
 
                 throw error;
             } finally {
-                if (showLoading && !this.destroyed) {
+                if (
+                    showLoading &&
+                    !this.destroyed
+                ) {
                     this.setLoading(false);
                 }
             }
         };
 
-        // Keep snapshot-changing requests in order.
-        const task = this.requestQueue.then(execute, execute);
+        // Snapshot-changing requests must execute in order.
+        const task = this.requestQueue.then(
+            execute,
+            execute
+        );
 
         this.requestQueue = task.catch(() => undefined);
 
@@ -532,24 +695,35 @@ export class LiveComponent {
     }
 
     replaceHTML(html) {
-        const preservedInputs = this.capturePreservedInputs();
-        
         if (this.destroyed) {
             return;
         }
 
-        const template = document.createElement("template");
+        const preservedInputs =
+            this.capturePreservedInputs();
+
+        const template =
+            document.createElement("template");
+
         template.innerHTML = html;
 
+        // Keep nested Live component instances alive.
         this.preserveNestedComponents(template.content);
 
-        this.element.replaceChildren(...template.content.childNodes);
+        // Replace only this component's contents.
+        this.element.replaceChildren(
+            ...template.content.childNodes
+        );
 
-        // The new DOM needs a new dirty-state baseline.
+        // The replacement DOM has a new reset/dirty baseline.
         this.initialValues = new WeakMap();
+
         this.captureInitialState();
 
+        // Remove instances whose elements were actually detached.
         this.runtime.cleanupDetachedComponents();
+
+        // Mount nested components introduced by this response.
         this.runtime.mount(this.element);
 
         this.runtime.emit("live:rendered", {
@@ -589,24 +763,38 @@ export class LiveComponent {
     }
 
     getNestedComponents() {
-        return this.getElements(this.element, "[data-live]")
-            .filter(element =>
-                element !== this.element &&
-                this.belongsToComponent(element)
-            );
+        return this.getElements(
+            this.element,
+            "[data-live]"
+        ).filter(element =>
+            element !== this.element &&
+            element.parentElement?.closest("[data-live]") ===this.element
+        );
     }
 
     setLoading(loading, action = null) {
+        if (this.destroyed) {
+            return;
+        }
+
         this.busy = loading;
 
-        const elements = this.getElements(this.element, "*");
+        const elements = this.getElements(
+            this.element,
+            "*"
+        );
 
         for (const element of elements) {
             if (!this.belongsToComponent(element)) {
                 continue;
             }
 
-            if (!LiveDirectives.matchesTarget(element, action)) {
+            if (
+                !LiveDirectives.matchesTarget(
+                    element,
+                    action
+                )
+            ) {
                 continue;
             }
 
@@ -619,21 +807,35 @@ export class LiveComponent {
                 continue;
             }
 
-            if (LiveDirectives.modifier(directive, "attr")) {
-                const attribute = directive.value || "disabled";
+            if (
+                LiveDirectives.modifier(
+                    directive,
+                    "attr"
+                )
+            ) {
+                const attribute =
+                    directive.value || "disabled";
 
                 if (loading) {
-                    if (!this.loadingAttributes.has(element)) {
-                        this.loadingAttributes.set(element, {
-                            name: attribute,
-                            existed: element.hasAttribute(attribute),
-                            value: element.getAttribute(attribute),
-                        });
+                    if (
+                        !this.loadingAttributes.has(element)
+                    ) {
+                        this.loadingAttributes.set(
+                            element,
+                            {
+                                name: attribute,
+                                existed:
+                                    element.hasAttribute(attribute),
+                                value:
+                                    element.getAttribute(attribute),
+                            }
+                        );
                     }
 
                     element.setAttribute(attribute, "");
                 } else {
-                    const previous = this.loadingAttributes.get(element);
+                    const previous =
+                        this.loadingAttributes.get(element);
 
                     if (previous?.name === attribute) {
                         if (previous.existed) {
@@ -654,17 +856,27 @@ export class LiveComponent {
 
             if (loading) {
                 if (!this.loadingHidden.has(element)) {
-                    this.loadingHidden.set(element, element.hidden);
+                    this.loadingHidden.set(
+                        element,
+                        element.hidden
+                    );
                 }
 
                 element.hidden = false;
-            } else if (this.loadingHidden.has(element)) {
-                element.hidden = this.loadingHidden.get(element);
+            } else if (
+                this.loadingHidden.has(element)
+            ) {
+                element.hidden =
+                    this.loadingHidden.get(element);
+
                 this.loadingHidden.delete(element);
             }
         }
 
-        this.element.toggleAttribute("data-live-loading", loading);
+        this.element.toggleAttribute(
+            "data-live-loading",
+            loading
+        );
     }
 
     destroy() {
@@ -679,6 +891,8 @@ export class LiveComponent {
         }
 
         this.debounceTimers.clear();
+
+        this.pendingUpdates = {};
 
         this.runtime.unregister(this.id, this);
     }
