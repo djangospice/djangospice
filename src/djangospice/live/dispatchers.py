@@ -116,12 +116,13 @@ class LiveDispatcher(Dispatcher[LiveComponent]):
     def get_arguments(self, payload: dict[str, Any] ) -> tuple[list[Any], dict[str, Any]]:
         """Extract and validate method arguments."""
 
-        args = payload.get(
-            "params",
+        args = payload.get("params",
             payload.get("args", []),
         )
 
-        kwargs = payload.get("kwargs", {})
+        kwargs = payload.get("data",
+            payload.get("kwargs", []),
+        )
 
         if not isinstance(args, list):
             raise LiveRequestError(
@@ -251,19 +252,22 @@ class LiveDispatcher(Dispatcher[LiveComponent]):
     # Method execution
     # ------------------------------------------------------------------
 
-    def execute_method(self, name: str, args: list[Any], kwargs: dict[str, Any]) -> Any:
-        """Execute a declared executable method."""
-
+    def execute_method(self, name: str, args: list[Any], kwargs: dict[str, Any], data: dict[str, Any] | None = None) -> Any:
         method = self.executable.get_method(name)
 
         if method is None:
             raise Http404("Unknown Live method.")
 
+        action_kwargs = {
+            **(data or {}),
+            **kwargs,
+        }
+
         return method.execute(
             self.executable,
             self.request,
             *args,
-            **kwargs,
+            **action_kwargs,
         )
 
     # ------------------------------------------------------------------
