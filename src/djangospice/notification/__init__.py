@@ -10,6 +10,16 @@ from .messages import (
 )
 from .shortcuts import notify
 
+from djangospice.exec.decorators import (
+    executable,
+    delete, 
+    get, 
+    patch, 
+    post, 
+    put
+)
+
+
 
 __all__ = [
     "Notification", 
@@ -20,5 +30,11 @@ __all__ = [
     "MailMessage",
     "PushMessage",
     "SMSMessage",
-    "notify"
+    "notify",
+    "executable",
+    "delete",
+    "get",  
+    "patch", 
+    "post", 
+    "put"
 ]
