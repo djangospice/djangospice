@@ -48,6 +48,7 @@ class LiveComponent(Executable, Component):
     state_exclude: ClassVar[frozenset[str]] = frozenset()
     snapshot_max_age: ClassVar[int] = 3600
     strict_state: ClassVar[bool] = False
+    
 
     def __init__(self, *args, **kwargs: Any):
         super().__init__(*args, **kwargs)
@@ -380,7 +381,6 @@ class LiveComponent(Executable, Component):
         context = self.get_live_context()
         context.update(kwargs)
         return context
-
     
     def dispatch_url(self) -> str:
         """Return the Live component interaction URL."""
