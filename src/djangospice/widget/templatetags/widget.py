@@ -16,12 +16,12 @@ register = template.Library()
 
 
 @register.simple_tag(takes_context=True)
-def render_widget(context: template.Context, identifier: str, **kwargs: Any) -> SafeString:
+def widget(context: template.Context, identifier: str, **kwargs: Any) -> SafeString:
     """
     Template tag to dynamically render a registered widget.
     
     Usage:
-        {% render_widget "analytics:monthly_chart" period="year" %}
+        {% widget "analytics:monthly_chart" period="year" %}
     """
    
 
