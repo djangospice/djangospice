@@ -33,12 +33,6 @@ globalThis.djangospice = app;
 registerServices(app);
 
 
-/**
- * Register Djangospice event services.
- *
- * These names are deliberately distinct from the
- * underlying socket and job queue services.
- */
 app.services.register(
     "socketEvents",
     new SocketService(app)
@@ -60,9 +54,6 @@ app.services.register(
 );
 
 
-/**
- * Export application instance.
- */
 export { app };
 
 export default app;
