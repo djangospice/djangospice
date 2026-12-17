@@ -132,7 +132,9 @@ class AppConfig(DjangoAppConfig):
             return
 
         if cls.namespace:
-            cls.app_url = cls._get_valid_url(f"/{cls.namespace}")
+            url_namespace = cls.namespace.replace("_", "-")
+            cls.app_url = cls._get_valid_url(f"/{url_namespace}")
+
 
     @classmethod
     def _configure_app_icon(cls) -> None:

@@ -72,7 +72,9 @@ class Routing:
         Automatically build URL patterns from installed
         Djangospice applications and extensions.
 
-        Each application is mounted under its Django app label.
+        Applications use hyphenated URL prefixes while
+        retaining their canonical Django application labels
+        as URL namespaces.
         """
         urlpatterns: list[URLPatternType] = []
 
@@ -106,7 +108,11 @@ class Routing:
             prefix_url = getattr(config, "prefix_urls", True)
             namespace_url = getattr(config, "namespace_urls", True)
 
-            prefix = f"{config.label}/" if prefix_url else ""
+            prefix = (
+                f"{config.label.replace('_', '-')}/"
+                if prefix_url
+                else ""
+            )
 
             if namespace_url:
                 urlpatterns.append(
