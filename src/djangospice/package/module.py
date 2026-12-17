@@ -1,8 +1,10 @@
+
 from __future__ import annotations
 
 import importlib
 import inspect
 import logging
+import pkgutil
 import threading
 
 from collections.abc import Callable
@@ -14,36 +16,97 @@ from django.apps import apps
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
- 
 
 
 class Module:
     """
-    Discovers modules from installed Django applications,
-    inspects them for classes (optionally filtering by base class),
-    and passes each discovered class to an optional callback.
+    Discovers Python modules from installed Django applications.
 
-    If no callback is provided, it acts as a standard autodiscovery
-    mechanism, importing the modules to trigger side effects.
+    Supports both module files and package directories:
+
+        app.widgets.py
+        app.widgets/
+            __init__.py
+            counter.py
+            chart.py
+
+    Discovered modules can optionally be inspected for classes
+    and passed to a callback.
     """
 
-    # Cache key format: (module_name, base_class, has_callback)
     _discovered: set[tuple[str, type | None, bool]] = set()
-    _lock = threading.Lock()
+    _lock = threading.RLock()
 
     @classmethod
-    def _inspect(cls, module: ModuleType, base_class: type | None, callback: Callable[[type], None]) -> None:
+    def _import(cls, module_name: str) -> ModuleType | None:
         """
-        Inspect a module for classes.
+        Import a module, ignoring only genuinely missing modules.
+        """
+        try:
+            return importlib.import_module(module_name)
+
+        except ModuleNotFoundError as ex:
+            if ex.name == module_name:
+                return None
+            raise
+
+        except Exception:
+            logger.exception(
+                "Failed importing '%s'.",
+                module_name,
+            )
+            raise
+
+    @classmethod
+    def _get_modules(cls, module_name: str) -> list[ModuleType]:
+        """
+        Import a module or recursively discover modules inside a package.
+        """
+        imported = cls._import(module_name)
+
+        if imported is None:
+            return []
+
+        discovered = [imported]
+
+        # A normal Python module has no __path__.
+        # Packages expose __path__.
+        paths = getattr(imported, "__path__", None)
+
+        if paths is None:
+            return discovered
+
+        for info in pkgutil.walk_packages(
+            paths,
+            prefix=f"{module_name}.",
+        ):
+            submodule = cls._import(info.name)
+
+            if submodule is not None:
+                discovered.append(submodule)
+
+        return discovered
+
+    @classmethod
+    def _inspect(
+        cls,
+        module: ModuleType,
+        base_class: type | None,
+        callback: Callable[[type], None],
+    ) -> None:
+        """
+        Inspect a module for eligible classes.
         """
         for _, obj in inspect.getmembers(module, inspect.isclass):
+
+            if obj.__module__ != module.__name__:
+                continue
+
             if base_class is not None:
                 if obj is base_class:
                     continue
+
                 if not issubclass(obj, base_class):
-                    continue
-            else:
-                if obj.__module__ != module.__name__:
                     continue
 
             if inspect.isabstract(obj):
@@ -52,22 +115,26 @@ class Module:
             callback(obj)
 
     @classmethod
-    def discover(cls,module: str, callback: Callable[[type], None] | None = None, base_class: type[T] | None = None) -> None:
+    def discover(
+        cls,
+        module: str,
+        callback: Callable[[type], None] | None = None,
+        base_class: type[T] | None = None,
+    ) -> None:
         """
-        Discover modules/classes from all installed applications.
+        Discover modules and optionally inspect their classes.
 
         Args:
             module:
-                Module name to discover (e.g. "widgets").
+                Module or package name relative to installed apps.
 
             callback:
-                Optional callback invoked for every discovered class.
+                Optional callback invoked for each discovered class.
 
             base_class:
-                Optional base class to search for.
+                Optional class used to filter discovered classes.
         """
-        has_callback = callback is not None
-        key = (module, base_class, has_callback)
+        key = (module, base_class, callback is not None)
 
         if key in cls._discovered:
             return
@@ -82,62 +149,42 @@ class Module:
                 module_name = f"{app.name}.{module}"
 
                 try:
-                    imported = importlib.import_module(module_name)
+                    modules = cls._get_modules(module_name)
 
-                except ModuleNotFoundError as ex:
-                    # Ignore apps that don't expose the requested module.
-                    if ex.name == module_name:
-                        continue
-                    raise
+                    for imported in modules:
+                        if callback is not None:
+                            cls._inspect(
+                                imported,
+                                base_class,
+                                callback,
+                            )
 
                 except Exception:
                     logger.exception(
-                        "Failed importing '%s'.",
+                        "Failed discovering '%s'.",
                         module_name,
                     )
                     raise
 
-                # Only run inspection if a callback was actually provided
-                if callback is not None:
-                    cls._inspect(
-                        imported,
-                        base_class,
-                        callback,
-                    )
-
             cls._discovered.add(key)
 
     @classmethod
-    def reset(cls) -> None:
-        """
-        Reset discovery.
-        """
-        with cls._lock:
-            cls._discovered.clear()
-
-    @classmethod
     def get_modules(cls, module: str) -> list[ModuleType]:
-        """Return the requested module from each installed Django app."""
+        """
+        Return all discovered modules from installed Django applications.
+        """
         discovered = []
 
         for app in apps.get_app_configs():
             module_name = f"{app.name}.{module}"
-
-            try:
-                imported = importlib.import_module(module_name)
-
-            except ModuleNotFoundError as ex:
-                if ex.name == module_name:
-                    continue
-                raise
-
-            except Exception:
-                logger.exception(
-                    "Failed importing '%s'.",
-                    module_name,
-                )
-                raise
-
-            discovered.append(imported)
+            discovered.extend(cls._get_modules(module_name))
 
         return discovered
+
+    @classmethod
+    def reset(cls) -> None:
+        """
+        Reset discovery cache.
+        """
+        with cls._lock:
+            cls._discovered.clear()
