@@ -53,3 +53,4 @@ class ClassIdentity:
             app_name=meta.app_label,
             class_name=meta.model_name,
         )
+

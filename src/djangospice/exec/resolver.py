@@ -4,10 +4,10 @@ from .executable import Executable
 
 class Resolver:
     """
-    Resolves registered widgets from their application and name.
+    Resolves registered executables from their application and name.
 
     The resolver is responsible only for discovery and validation. It does
-    not instantiate, configure, or execute widgets.
+    not instantiate, configure, or execute executables.
     """
 
     @classmethod

@@ -77,8 +77,8 @@ class Skeleton(Component):
 
         return str(value)
 
-    def get_context(self):
-        context = super().get_context()
+    def get_context_data(self):
+        context = super().get_context_data()
 
         variant = self.VARIANTS.get(
             self.variant,

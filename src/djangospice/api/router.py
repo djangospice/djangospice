@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from drf_spectacular.utils import extend_schema
-from rest_framework import api_settings
+from django.conf import settings
 from rest_framework.permissions import BasePermission
 from rest_framework.routers import BaseRouter, DefaultRouter
 
@@ -345,7 +345,7 @@ class APIRouter(DefaultRouter):
                 None,
             )
 
-            if current_permissions is api_settings.DEFAULT_PERMISSION_CLASSES:
+            if current_permissions is settings.DEFAULT_PERMISSION_CLASSES:
                 permission_classes = [ModelPermission]
             else:
                 permission_classes = current_permissions

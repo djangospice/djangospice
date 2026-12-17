@@ -16,9 +16,10 @@ def api_urlpatterns():
 
 
 def http_urlpatterns():
-    return include(
-        Routing.build_urlpatterns()
-    )
+    urls = Routing.build_urlpatterns()
+    return [
+        path("", include(urls))
+    ]
 
 
 def websocket_urlpatterns():

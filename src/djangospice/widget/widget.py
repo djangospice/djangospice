@@ -175,11 +175,11 @@ class Widget(Executable, Component):
     def generate_state_hash(self) -> str:
         return "default"
 
-    def get_context(self) -> dict[str, Any]:
+    def get_context_data(self) -> dict[str, Any]:
         """
         Extend the generic Component context with the widget reference.
         """
-        context = super().get_context()
+        context = super().get_context_data()
         context["widget"] = self
         context["app_view"] = self.app_view
         return context

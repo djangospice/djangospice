@@ -263,8 +263,8 @@ class TableWidget(Widget):
     # CONTEXT
     # ------------------------------------------------------------------
 
-    def get_context(self) -> dict[str, Any]:
-        context = super().get_context()
+    def get_context_data(self) -> dict[str, Any]:
+        context = super().get_context_data()
 
         context.update(
             {

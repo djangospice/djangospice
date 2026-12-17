@@ -41,3 +41,4 @@ def patch(func=None, **attributes):
 def delete(func=None, **attributes):
     decorator = action("DELETE", **attributes)
     return decorator(func) if func else decorator
+    

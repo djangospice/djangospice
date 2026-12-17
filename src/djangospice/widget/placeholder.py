@@ -16,9 +16,9 @@ class WidgetPlaceholder(Component):
             request=widget.request,
         )
 
-    def get_context(self):
+    def get_context_data(self):
         return {
-            **super().get_context(),
+            **super().get_context_data(),
             "target_id": self.widget.id,
             "target_url": self.widget.url,
             "target_title": self.widget.title,

@@ -286,7 +286,7 @@ class Component:
     def get_template(self) -> str | None:
         return self.template_name
 
-    def get_context(self):
+    def get_context_data(self):
         return {
             **self.context,
             **self.kwargs,
@@ -372,7 +372,7 @@ class Component:
         if template:
             return self.render_template(
                 template,
-                self.get_context(),
+                self.get_context_data(),
             )
 
         if self.children:
