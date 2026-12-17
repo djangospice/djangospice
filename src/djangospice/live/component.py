@@ -67,6 +67,14 @@ class LiveComponent(Executable, Component):
 
         self._live_snapshot_restored = False
 
+
+    def bootstrap(self):
+        self.initialize()
+        self.configure()
+        self.authorize()
+        self.mount()
+        self.boot()
+
     # ------------------------------------------------------------------
     # State discovery
     # ------------------------------------------------------------------
