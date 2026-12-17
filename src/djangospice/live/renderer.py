@@ -150,7 +150,7 @@ class LiveRenderer:
 
     def render(self) -> HttpResponse:
         """Render the complete Live component."""
-
+    
         content, context = self._render()
 
         # Create the snapshot only after the rendering lifecycle.
