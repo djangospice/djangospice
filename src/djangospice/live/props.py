@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import copy
 
-
 from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
+from numbers import Real
 from typing import Any
 from uuid import UUID
 
@@ -14,16 +14,16 @@ from uuid import UUID
 MISSING = object()
 
 
+# ---------------------------------------------------------------------
+# Base Live State
+# ---------------------------------------------------------------------
+
 class LiveState:
     """
     Base descriptor for reactive Live component state.
 
-    LiveState declarations are defined at class level, while their values
-    are stored independently on each component instance.
-
-    Example:
-        class Counter(LiveComponent):
-            count = LiveInteger(0)
+    State declarations live at class level, while values are stored
+    independently on each component instance.
     """
 
     def __init__(
@@ -61,8 +61,10 @@ class LiveState:
 
         if self.storage_name not in instance.__dict__:
             value = self.get_default()
+
             instance.__dict__[self.storage_name] = self.prepare_value(
-                instance, value
+                instance,
+                value,
             )
 
         return instance.__dict__[self.storage_name]
@@ -81,7 +83,10 @@ class LiveState:
         prepared = self.prepare_value(instance, value)
         instance.__dict__[self.storage_name] = prepared
 
-        if old_value is MISSING or not self.values_equal(old_value, prepared):
+        if old_value is MISSING or not self.values_equal(
+            old_value,
+            prepared,
+        ):
             self.notify_change(instance, old_value, prepared)
 
     def __delete__(self, instance: Any) -> None:
@@ -90,10 +95,13 @@ class LiveState:
     def get_default(self) -> Any:
         if self.default_factory is not None:
             value = self.default_factory()
+
         elif self.default is not MISSING:
             value = copy.deepcopy(self.default)
+
         elif self.nullable:
             value = None
+
         else:
             raise ValueError(
                 f"LiveState '{self.name}' has no default value."
@@ -126,11 +134,7 @@ class LiveState:
             validator(value)
 
     def prepare_value(self, instance: Any, value: Any) -> Any:
-        """
-        Prepare the value for instance storage.
-
-        Mutable subclasses override this to attach change tracking.
-        """
+        """Prepare the value for instance storage."""
         return value
 
     def notify_change(
@@ -143,7 +147,6 @@ class LiveState:
 
         if callable(callback):
             callback(self.name, old_value, new_value)
-
         else:
             dirty = instance.__dict__.setdefault(
                 "_live_state_dirty",
@@ -155,9 +158,8 @@ class LiveState:
         return first == second
 
     def serialize(self, value: Any) -> Any:
-        """
-        Convert state values into JSON-compatible values.
-        """
+        """Convert state values into JSON-compatible values."""
+
         if value is None or isinstance(value, (str, int, float, bool)):
             return value
 
@@ -197,17 +199,17 @@ class LiveState:
         )
 
     def deserialize(self, value: Any) -> Any:
-        """
-        Normalize a value received from a serialized snapshot.
-        """
+        """Normalize a value received from a serialized snapshot."""
         return self.normalize(value)
 
     def clone(self) -> LiveState:
-        """
-        Create an independent descriptor declaration.
-        """
+        """Create an independent descriptor declaration."""
         return copy.copy(self)
 
+
+# ---------------------------------------------------------------------
+# String Properties
+# ---------------------------------------------------------------------
 
 class LiveChar(LiveState):
     """Reactive string state."""
@@ -222,6 +224,7 @@ class LiveChar(LiveState):
     ):
         self.max_length = max_length
         self.strip = strip
+
         super().__init__(default, **kwargs)
 
     def normalize(self, value: Any) -> str | None:
@@ -251,12 +254,15 @@ class LiveText(LiveChar):
     """Reactive long-form text state."""
 
 
-class LiveNumber(LiveState):
-    """
-    Reactive numeric state accepting integers and floating-point values.
+# ---------------------------------------------------------------------
+# Numeric Properties
+# ---------------------------------------------------------------------
 
-    Booleans are deliberately excluded because bool is a subclass of int.
-    """
+class LiveNumber(LiveState):
+    """Reactive numeric state accepting integers and floats."""
+
+    def __init__(self, default: int | float = 0, **kwargs: Any):
+        super().__init__(default, **kwargs)
 
     def normalize(self, value: Any) -> int | float | None:
         value = super().normalize(value)
@@ -264,7 +270,7 @@ class LiveNumber(LiveState):
         if value is None:
             return None
 
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if isinstance(value, bool) or not isinstance(value, Real):
             raise TypeError(
                 f"LiveState '{self.name}' must be a number."
             )
@@ -274,6 +280,9 @@ class LiveNumber(LiveState):
 
 class LiveInteger(LiveState):
     """Reactive integer state."""
+
+    def __init__(self, default: int = 0, **kwargs: Any):
+        super().__init__(default, **kwargs)
 
     def normalize(self, value: Any) -> int | None:
         value = super().normalize(value)
@@ -291,8 +300,14 @@ class LiveInteger(LiveState):
                 f"LiveState '{self.name}' cannot contain a fractional value."
             )
 
+        if isinstance(value, Decimal) and value != value.to_integral_value():
+            raise ValueError(
+                f"LiveState '{self.name}' cannot contain a fractional value."
+            )
+
         try:
             return int(value)
+
         except (TypeError, ValueError, OverflowError) as exc:
             raise TypeError(
                 f"LiveState '{self.name}' must be an integer."
@@ -301,6 +316,9 @@ class LiveInteger(LiveState):
 
 class LiveFloat(LiveState):
     """Reactive floating-point state."""
+
+    def __init__(self, default: float = 0.0, **kwargs: Any):
+        super().__init__(default, **kwargs)
 
     def normalize(self, value: Any) -> float | None:
         value = super().normalize(value)
@@ -315,6 +333,7 @@ class LiveFloat(LiveState):
 
         try:
             return float(value)
+
         except (TypeError, ValueError, OverflowError) as exc:
             raise TypeError(
                 f"LiveState '{self.name}' must be a float."
@@ -325,13 +344,45 @@ class LiveDouble(LiveFloat):
     """
     Reactive double-precision floating-point state.
 
-    Python's float already uses double-precision floating-point
-    representation on supported platforms.
+    Accepts numeric inputs and converts them into Python float,
+    which uses double-precision floating-point representation.
     """
+
+    def __init__(
+        self,
+        default: int | float | Decimal = 0.0,
+        **kwargs: Any,
+    ):
+        super().__init__(default, **kwargs)
+
+    def normalize(self, value: Any) -> float | None:
+        value = LiveState.normalize(self, value)
+
+        if value is None:
+            return None
+
+        if isinstance(value, bool) or not isinstance(
+            value,
+            (Real, Decimal),
+        ):
+            raise TypeError(
+                f"LiveState '{self.name}' must be a number."
+            )
+
+        try:
+            return float(value)
+
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise TypeError(
+                f"LiveState '{self.name}' must be a valid number."
+            ) from exc
 
 
 class LiveBoolean(LiveState):
     """Reactive boolean state."""
+
+    def __init__(self, default: bool = False, **kwargs: Any):
+        super().__init__(default, **kwargs)
 
     def normalize(self, value: Any) -> bool | None:
         value = super().normalize(value)
@@ -350,36 +401,54 @@ class LiveBoolean(LiveState):
 class LiveDecimal(LiveState):
     """Reactive decimal state for precision-sensitive values."""
 
+    def __init__(
+        self,
+        default: Decimal | int | float | str = Decimal("0"),
+        **kwargs: Any,
+    ):
+        super().__init__(default, **kwargs)
+
     def normalize(self, value: Any) -> Decimal | None:
         value = super().normalize(value)
 
         if value is None:
             return None
 
+        if isinstance(value, bool):
+            raise TypeError(
+                f"LiveState '{self.name}' must be a valid decimal."
+            )
+
         if isinstance(value, float):
             value = str(value)
 
         try:
             return Decimal(value)
+
         except (InvalidOperation, TypeError, ValueError) as exc:
             raise TypeError(
                 f"LiveState '{self.name}' must be a valid decimal."
             ) from exc
 
     def serialize(self, value: Any) -> Any:
-        if value is None:
-            return None
-
-        return str(value)
+        return str(value) if value is not None else None
 
     def deserialize(self, value: Any) -> Decimal | None:
         return self.normalize(value)
 
 
+# ---------------------------------------------------------------------
+# Tracked Collection Implementations
+# ---------------------------------------------------------------------
+
 class _TrackedList(list):
     """List that notifies its owning state when mutated."""
 
-    def __init__(self, values: Iterable[Any], callback: Callable):
+    def __init__(
+        self,
+        values: Iterable[Any],
+        callback: Callable,
+    ):
         super().__init__(values)
         self._callback = callback
 
@@ -391,8 +460,11 @@ class _TrackedList(list):
         self._changed()
 
     def extend(self, values: Iterable[Any]) -> None:
-        super().extend(values)
-        self._changed()
+        values = list(values)
+
+        if values:
+            super().extend(values)
+            self._changed()
 
     def insert(self, index: int, value: Any) -> None:
         super().insert(index, value)
@@ -413,8 +485,9 @@ class _TrackedList(list):
             self._changed()
 
     def reverse(self) -> None:
-        super().reverse()
-        self._changed()
+        if len(self) > 1:
+            super().reverse()
+            self._changed()
 
     def sort(self, *args: Any, **kwargs: Any) -> None:
         super().sort(*args, **kwargs)
@@ -442,7 +515,11 @@ class _TrackedList(list):
 class _TrackedDict(dict):
     """Dictionary that notifies its owning state when mutated."""
 
-    def __init__(self, values: Mapping, callback: Callable):
+    def __init__(
+        self,
+        values: Mapping,
+        callback: Callable,
+    ):
         super().__init__(values)
         self._callback = callback
 
@@ -496,22 +573,94 @@ class _TrackedDict(dict):
         return self
 
 
+class _TrackedSet(set):
+    """Set that notifies its owning state when mutated."""
+
+    def __init__(self, values: Iterable[Any], callback: Callable):
+        super().__init__(values)
+        self._callback = callback
+
+    def _changed(self):
+        self._callback()
+
+    def add(self, value: Any) -> None:
+        size = len(self)
+        super().add(value)
+
+        if len(self) != size:
+            self._changed()
+
+    def discard(self, value: Any) -> None:
+        size = len(self)
+        super().discard(value)
+
+        if len(self) != size:
+            self._changed()
+
+    def remove(self, value: Any) -> None:
+        super().remove(value)
+        self._changed()
+
+    def pop(self) -> Any:
+        value = super().pop()
+        self._changed()
+        return value
+
+    def clear(self) -> None:
+        if self:
+            super().clear()
+            self._changed()
+
+    def update(self, *others: Iterable[Any]) -> None:
+        size = len(self)
+        super().update(*others)
+
+        if len(self) != size:
+            self._changed()
+
+    def difference_update(self, *others: Iterable[Any]) -> None:
+        size = len(self)
+        super().difference_update(*others)
+
+        if len(self) != size:
+            self._changed()
+
+    def intersection_update(self, *others: Iterable[Any]) -> None:
+        size = len(self)
+        super().intersection_update(*others)
+
+        if len(self) != size:
+            self._changed()
+
+    def symmetric_difference_update(self, other: Iterable[Any]) -> None:
+        before = self.copy()
+        super().symmetric_difference_update(other)
+
+        if self != before:
+            self._changed()
+
+
+# ---------------------------------------------------------------------
+# Collection Properties
+# ---------------------------------------------------------------------
+
 class LiveList(LiveState):
     """Reactive list state with in-place mutation tracking."""
 
     def __init__(
         self,
-        default: Iterable[Any] | None = None,
+        default: Any = MISSING,
         *,
         item_type: type | tuple[type, ...] | None = None,
         **kwargs: Any,
     ):
         self.item_type = item_type
-        super().__init__(
-            default_factory=list if default is None else None,
-            default=[] if default is None else list(default),
-            **kwargs,
-        )
+
+        if default is MISSING:
+            kwargs.setdefault("default_factory", list)
+            super().__init__(**kwargs)
+        else:
+            super().__init__(default, **kwargs)
 
     def normalize(self, value: Any) -> list | None:
         value = super().normalize(value)
@@ -561,7 +710,7 @@ class LiveDict(LiveState):
 
     def __init__(
         self,
-        default: Mapping | None = None,
+        default: Any = MISSING,
         *,
         key_type: type | tuple[type, ...] | None = None,
         value_type: type | tuple[type, ...] | None = None,
@@ -570,11 +719,11 @@ class LiveDict(LiveState):
         self.key_type = key_type
         self.value_type = value_type
 
-        super().__init__(
-            default_factory=dict if default is None else None,
-            default={} if default is None else dict(default),
-            **kwargs,
-        )
+        if default is MISSING:
+            kwargs.setdefault("default_factory", dict)
+            super().__init__(**kwargs)
+        else:
+            super().__init__(default, **kwargs)
 
     def normalize(self, value: Any) -> dict | None:
         value = super().normalize(value)
@@ -591,14 +740,16 @@ class LiveDict(LiveState):
 
         for key, item in result.items():
             if self.key_type is not None and not isinstance(
-                key, self.key_type
+                key,
+                self.key_type,
             ):
                 raise TypeError(
                     f"Invalid key type in state '{self.name}'."
                 )
 
             if self.value_type is not None and not isinstance(
-                item, self.value_type
+                item,
+                self.value_type,
             ):
                 raise TypeError(
                     f"Invalid value type in state '{self.name}'."
@@ -627,18 +778,18 @@ class LiveDict(LiveState):
 
 
 class LiveSet(LiveState):
-    """Reactive set state."""
+    """Reactive set state with in-place mutation tracking."""
 
     def __init__(
         self,
-        default: Iterable[Any] | None = None,
+        default: Any = MISSING,
         **kwargs: Any,
     ):
-        super().__init__(
-            default_factory=set if default is None else None,
-            default=set() if default is None else set(default),
-            **kwargs,
-        )
+        if default is MISSING:
+            kwargs.setdefault("default_factory", set)
+            super().__init__(**kwargs)
+        else:
+            super().__init__(default, **kwargs)
 
     def normalize(self, value: Any) -> set | None:
         value = super().normalize(value)
@@ -657,9 +808,14 @@ class LiveSet(LiveState):
         if value is None:
             return None
 
-        # Set mutation tracking is added through the common
-        # observable collection implementation in a later refinement.
-        return value
+        return _TrackedSet(
+            value,
+            lambda: self.notify_change(
+                instance,
+                MISSING,
+                instance.__dict__[self.storage_name],
+            ),
+        )
 
     def serialize(self, value: Any) -> Any:
         return super().serialize(value)
@@ -668,8 +824,16 @@ class LiveSet(LiveState):
         return self.normalize(value)
 
 
+# ---------------------------------------------------------------------
+# Date and Time Properties
+# ---------------------------------------------------------------------
+
 class LiveDate(LiveState):
     """Reactive date state."""
+
+    def __init__(self, default: date | None = None, **kwargs: Any):
+        kwargs.setdefault("nullable", True)
+        super().__init__(default, **kwargs)
 
     def normalize(self, value: Any) -> date | None:
         value = super().normalize(value)
@@ -684,7 +848,12 @@ class LiveDate(LiveState):
             return value
 
         if isinstance(value, str):
-            return date.fromisoformat(value)
+            try:
+                return date.fromisoformat(value)
+            except ValueError as exc:
+                raise ValueError(
+                    f"LiveState '{self.name}' must be a valid ISO date."
+                ) from exc
 
         raise TypeError(
             f"LiveState '{self.name}' must be a date."
@@ -697,6 +866,14 @@ class LiveDate(LiveState):
 class LiveDateTime(LiveState):
     """Reactive datetime state."""
 
+    def __init__(
+        self,
+        default: datetime | None = None,
+        **kwargs: Any,
+    ):
+        kwargs.setdefault("nullable", True)
+        super().__init__(default, **kwargs)
+
     def normalize(self, value: Any) -> datetime | None:
         value = super().normalize(value)
 
@@ -707,7 +884,12 @@ class LiveDateTime(LiveState):
             return value
 
         if isinstance(value, str):
-            return datetime.fromisoformat(value)
+            try:
+                return datetime.fromisoformat(value)
+            except ValueError as exc:
+                raise ValueError(
+                    f"LiveState '{self.name}' must be a valid datetime."
+                ) from exc
 
         raise TypeError(
             f"LiveState '{self.name}' must be a datetime."
@@ -720,6 +902,10 @@ class LiveDateTime(LiveState):
 class LiveTime(LiveState):
     """Reactive time state."""
 
+    def __init__(self, default: time | None = None, **kwargs: Any):
+        kwargs.setdefault("nullable", True)
+        super().__init__(default, **kwargs)
+
     def normalize(self, value: Any) -> time | None:
         value = super().normalize(value)
 
@@ -730,7 +916,12 @@ class LiveTime(LiveState):
             return value
 
         if isinstance(value, str):
-            return time.fromisoformat(value)
+            try:
+                return time.fromisoformat(value)
+            except ValueError as exc:
+                raise ValueError(
+                    f"LiveState '{self.name}' must be a valid time."
+                ) from exc
 
         raise TypeError(
             f"LiveState '{self.name}' must be a time."
@@ -740,8 +931,16 @@ class LiveTime(LiveState):
         return value.isoformat() if value is not None else None
 
 
+# ---------------------------------------------------------------------
+# UUID Property
+# ---------------------------------------------------------------------
+
 class LiveUUID(LiveState):
     """Reactive UUID state."""
+
+    def __init__(self, default: UUID | str | None = None, **kwargs: Any):
+        kwargs.setdefault("nullable", True)
+        super().__init__(default, **kwargs)
 
     def normalize(self, value: Any) -> UUID | None:
         value = super().normalize(value)
@@ -754,6 +953,7 @@ class LiveUUID(LiveState):
 
         try:
             return UUID(str(value))
+
         except (ValueError, TypeError, AttributeError) as exc:
             raise TypeError(
                 f"LiveState '{self.name}' must be a valid UUID."
@@ -761,3 +961,249 @@ class LiveUUID(LiveState):
 
     def serialize(self, value: Any) -> Any:
         return str(value) if value is not None else None
+
+
+class LiveModels(LiveState):
+    """
+    Reactive collection of Django model instances.
+
+    Accepts:
+        - Django QuerySets
+        - Lists of model instances
+        - Tuples of model instances
+
+    Model instances are serialized as references containing their
+    app label, model name and primary key. During deserialization,
+    those references are resolved back into model instances.
+
+    Example:
+        class Apps(LiveComponent):
+            apps = LiveModelList()
+
+        class Users(LiveComponent):
+            users = LiveModelList(model=User)
+    """
+
+    SNAPSHOT_TYPE = "model_list"
+
+    def __init__(
+        self,
+        default=None,
+        *,
+        model=None,
+        **kwargs,
+    ):
+        self.model = model
+
+        if default is None:
+            kwargs.setdefault("default_factory", list)
+            super().__init__(**kwargs)
+        else:
+            super().__init__(default, **kwargs)
+
+    def _get_model_class(self, model=None):
+        """Resolve a model class or Django model label."""
+
+        from django.apps import apps
+        from django.db.models import Model
+
+        model = model or self.model
+
+        if model is None:
+            return None
+
+        if isinstance(model, str):
+            resolved = apps.get_model(model)
+
+            if resolved is None:
+                raise LookupError(
+                    f"Could not resolve Django model '{model}'."
+                )
+
+            return resolved
+
+        if isinstance(model, type) and issubclass(model, Model):
+            return model
+
+        raise TypeError(
+            "LiveModelList model must be a Django model class "
+            "or an app_label.ModelName string."
+        )
+
+    def _validate_model(self, instance):
+        """Validate an individual model instance."""
+
+        from django.db.models import Model
+
+        if not isinstance(instance, Model):
+            raise TypeError(
+                f"LiveState '{self.name}' only accepts Django model "
+                f"instances. Received {type(instance).__name__}."
+            )
+
+        expected = self._get_model_class()
+
+        if expected is not None and not isinstance(instance, expected):
+            raise TypeError(
+                f"LiveState '{self.name}' expects instances of "
+                f"{expected.__name__}, received "
+                f"{type(instance).__name__}."
+            )
+
+        if instance.pk is None:
+            raise ValueError(
+                f"Unsaved model instances cannot be stored in "
+                f"LiveState '{self.name}'."
+            )
+
+        return instance
+
+    def normalize(self, value):
+        value = super().normalize(value)
+
+        if value is None:
+            return None
+
+        from django.db.models import QuerySet
+
+        if isinstance(value, QuerySet):
+            value = list(value)
+
+        if not isinstance(value, (list, tuple)):
+            raise TypeError(
+                f"LiveState '{self.name}' must be a QuerySet, "
+                f"list or tuple of Django model instances."
+            )
+
+        return [
+            self._validate_model(item)
+            for item in value
+        ]
+
+    def prepare_value(self, instance, value):
+        if value is None:
+            return None
+
+        return _TrackedList(
+            value,
+            lambda: self.notify_change(
+                instance,
+                MISSING,
+                instance.__dict__[self.storage_name],
+            ),
+        )
+
+    def serialize(self, value):
+        """Serialize model instances into lightweight references."""
+
+        if value is None:
+            return None
+
+        items = []
+
+        for instance in value:
+            instance = self._validate_model(instance)
+
+            model = instance._meta
+
+            items.append({
+                "__type__": "model",
+                "app_label": model.app_label,
+                "model": model.model_name,
+                "pk": super().serialize(instance.pk),
+            })
+
+        return {
+            "__type__": self.SNAPSHOT_TYPE,
+            "items": items,
+        }
+
+    def get_queryset(self, model, instance=None):
+        """
+        Return the queryset used to restore model references.
+
+        Override this method when model restoration needs additional
+        restrictions, such as tenant or user-based filtering.
+        """
+
+        return model._default_manager.all()
+
+    def deserialize(self, value, instance=None):
+        """Restore model references into Django model instances."""
+
+        if value is None:
+            return None
+
+        if not isinstance(value, dict):
+            raise TypeError(
+                f"Invalid snapshot for LiveModelList '{self.name}'."
+            )
+
+        if value.get("__type__") != self.SNAPSHOT_TYPE:
+            raise TypeError(
+                f"Invalid snapshot type for LiveModelList '{self.name}'."
+            )
+
+        items = value.get("items")
+
+        if not isinstance(items, list):
+            raise TypeError(
+                f"Invalid model collection in state '{self.name}'."
+            )
+
+        from django.apps import apps
+
+        expected_model = self._get_model_class()
+        restored = []
+
+        for reference in items:
+            if not isinstance(reference, dict):
+                raise TypeError(
+                    f"Invalid model reference in state '{self.name}'."
+                )
+
+            if reference.get("__type__") != "model":
+                raise TypeError(
+                    f"Invalid model reference in state '{self.name}'."
+                )
+
+            app_label = reference.get("app_label")
+            model_name = reference.get("model")
+            pk = reference.get("pk")
+
+            if not app_label or not model_name or pk is None:
+                raise ValueError(
+                    f"Incomplete model reference in state '{self.name}'."
+                )
+
+            model = apps.get_model(app_label, model_name)
+
+            if model is None:
+                raise LookupError(
+                    f"Could not resolve model "
+                    f"'{app_label}.{model_name}'."
+                )
+
+            if expected_model is not None and not issubclass(
+                model, expected_model
+            ):
+                raise TypeError(
+                    f"Snapshot model '{model._meta.label}' is not "
+                    f"compatible with '{expected_model._meta.label}'."
+                )
+
+            pk = model._meta.pk.to_python(pk)
+
+            queryset = self.get_queryset(model, instance)
+
+            try:
+                obj = queryset.get(pk=pk)
+            except model.DoesNotExist as exc:
+                raise LookupError(
+                    f"Could not restore {model._meta.label} "
+                    f"with primary key {pk!r}."
+                ) from exc
+
+            restored.append(obj)
+
+        return self.normalize(restored)
