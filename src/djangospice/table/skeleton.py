@@ -12,9 +12,9 @@ class TableSkeleton(Skeleton):
 
         super().__init__(**kwargs)
 
-    def get_context(self):
+    def get_context_data(self):
         return {
-            **super().get_context(),
+            **super().get_context_data(),
             "rows": range(self.rows),
             "columns": range(self.columns),
         }
