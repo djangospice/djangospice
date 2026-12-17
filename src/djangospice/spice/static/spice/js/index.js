@@ -8,6 +8,8 @@ import {registerServices} from "./runtime/register.js";
 
 import {SocketService, JobService, NotificationService} from "./services/index.js";
 
+import {LiveService } from "./live/index.js";
+
 
 /**
  * Create application.
@@ -50,6 +52,11 @@ app.services.register(
 app.services.register(
     "notificationEvents",
     new NotificationService(app)
+);
+
+app.services.register(
+    "liveService",
+    new LiveService(app)
 );
 
 
