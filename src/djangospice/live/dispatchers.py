@@ -4,7 +4,6 @@ import json
 from typing import Any
 
 from django.http import Http404, JsonResponse
-
 from djangospice.exec.dispatchers import Dispatcher
 
 from .component import LiveComponent
@@ -341,3 +340,4 @@ class LiveDispatcher(Dispatcher[LiveComponent]):
         self.executable.mark_clean()
 
         return JsonResponse(response_data)
+
