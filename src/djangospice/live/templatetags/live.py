@@ -57,11 +57,7 @@ def live_component(context: template.Context, identifier: str, **kwargs: Any) ->
 
         component = component_klass(**component_kwargs)
         component.set_request(request)
-
-        component.initialize()
-        component.configure()
-        component.authorize()
-        component.mount()
+        component.bootstrap()
 
         renderer = LiveRenderer(
             component,
