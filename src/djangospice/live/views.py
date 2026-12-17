@@ -33,6 +33,13 @@ class LiveView(ExecutableView):
 
         return Resolver.resolve(identifier)
 
+    def initialize_instance(self, instance: LiveComponent) -> None:
+        instance.initialize()
+        instance.configure()
+        instance.authorize()
+        instance.mount()
+        instance.boot()
+
     def prepare_instance(self, instance: Any, request: HttpRequest, action: str | None = None, **kwargs: Any) -> None:
         """
         Restore Live state before the executable lifecycle runs.
