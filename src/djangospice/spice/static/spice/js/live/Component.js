@@ -1,5 +1,5 @@
-import {LiveDirectives} from "./Directives.js"
 
+import { LiveDirectives } from "./Directives.js";
 
 export class LiveComponent {
     constructor(element, runtime) {
@@ -19,28 +19,39 @@ export class LiveComponent {
         this.destroyed = false;
 
         this.requestQueue = Promise.resolve();
-        this.initialValues = new WeakMap();
 
+        this.initialValues = new WeakMap();
         this.loadingAttributes = new WeakMap();
         this.loadingHidden = new WeakMap();
     }
 
     initialize() {
         this.captureInitialState();
-
         this.runtime.register(this);
-
         this.element.dataset.liveInitialized = "true";
     }
 
-    getModelInputs() {
-        return [...this.element.querySelectorAll("*")].filter(element => {
-            if (!this.runtime.getModelDirective(element)) {
-                return false;
-            }
+    getElements(root = this.element, selector = "*") {
+        const elements = [];
 
-            return this.runtime.getComponentRoot(element) === this.element;
-        });
+        if (root.matches?.(selector)) {
+            elements.push(root);
+        }
+
+        elements.push(...root.querySelectorAll(selector));
+
+        return elements;
+    }
+
+    belongsToComponent(element) {
+        return this.runtime.getComponentRoot(element) === this.element;
+    }
+
+    getModelInputs() {
+        return this.getElements(this.element, "*").filter(element =>
+            this.belongsToComponent(element) &&
+            this.runtime.getModelDirective(element)
+        );
     }
 
     captureInitialState() {
@@ -51,15 +62,108 @@ export class LiveComponent {
                 continue;
             }
 
+            const value = this.readInput(input);
+
             if (!(model.field in this.state)) {
-                this.state[model.field] = this.readInput(input);
+                this.state[model.field] = value;
             }
 
-            this.initialValues.set(input, this.readInput(input));
+            this.initialValues.set(input, {
+                value: input.value,
+                checked: input.checked,
+                selectedOptions: input.tagName === "SELECT"
+                    ? Array.from(input.options)
+                        .map((option, index) =>
+                            option.selected ? index : -1
+                        )
+                        .filter(index => index !== -1)
+                    : [],
+            });
+        }
+    }
+
+    capturePreservedInputs() {
+        const preserved = new Map();
+        const occurrences = new Map();
+
+        const inputs = this.element.querySelectorAll(
+            "input, textarea, select"
+        );
+
+        for (const input of inputs) {
+            if (!LiveDirectives.has(input, "live:input")) {
+                continue;
+            }
+
+            const identity = input.id ||
+                `${input.tagName}:${input.name}:${input.type || ""}`;
+
+            const index = occurrences.get(identity) || 0;
+            occurrences.set(identity, index + 1);
+
+            const key = `${identity}:${index}`;
+
+            preserved.set(key, {
+                value: input.value,
+                checked: input.checked,
+                focused: document.activeElement === input,
+                selectionStart: input.selectionStart,
+                selectionEnd: input.selectionEnd,
+            });
+        }
+
+        return preserved;
+    }
+
+    restorePreservedInputs(preserved) {
+        const occurrences = new Map();
+
+        const inputs = this.element.querySelectorAll(
+            "input, textarea, select"
+        );
+
+        for (const input of inputs) {
+            if (!LiveDirectives.has(input, "live:input")) {
+                continue;
+            }
+
+            const identity = input.id ||
+                `${input.tagName}:${input.name}:${input.type || ""}`;
+
+            const index = occurrences.get(identity) || 0;
+            occurrences.set(identity, index + 1);
+
+            const key = `${identity}:${index}`;
+            const previous = preserved.get(key);
+
+            if (!previous) {
+                continue;
+            }
+
+            input.value = previous.value;
+            input.checked = previous.checked;
+
+            if (previous.focused) {
+                input.focus({ preventScroll: true });
+
+                if (
+                    previous.selectionStart !== null &&
+                    previous.selectionEnd !== null
+                ) {
+                    input.setSelectionRange(
+                        previous.selectionStart,
+                        previous.selectionEnd
+                    );
+                }
+            }
         }
     }
 
     readInput(input) {
+        if (!input) {
+            return undefined;
+        }
+
         if (input.type === "checkbox") {
             return input.checked;
         }
@@ -86,18 +190,52 @@ export class LiveComponent {
         }
 
         if (input.tagName === "SELECT" && input.multiple) {
-            return Array.from(input.selectedOptions).map(
-                option => option.value
-            );
+            return Array.from(input.selectedOptions, option => option.value);
+        }
+
+        if (input.type === "file") {
+            return input.files?.length === 1
+                ? input.files[0]
+                : Array.from(input.files || []);
         }
 
         return input.value;
+    }
+
+    resetInput(input) {
+        const initial = this.initialValues.get(input);
+
+        if (!initial) {
+            return;
+        }
+
+        input.value = initial.value;
+        input.checked = initial.checked;
+
+        if (input.tagName === "SELECT") {
+            for (let index = 0; index < input.options.length; index++) {
+                input.options[index].selected =
+                    initial.selectedOptions?.includes(index) || false;
+            }
+        }
+
+        const eventName =
+            input.tagName === "SELECT" ||
+            input.type === "checkbox" ||
+            input.type === "radio"
+                ? "change"
+                : "input";
+
+        input.dispatchEvent(
+            new Event(eventName, { bubbles: true })
+        );
     }
 
     collectForm(form) {
         const data = {};
 
         new FormData(form).forEach((value, key) => {
+            // File uploads require a separate upload protocol.
             if (value instanceof File) {
                 return;
             }
@@ -124,61 +262,87 @@ export class LiveComponent {
                 },
             });
         } finally {
+            // Do not clear a newer update for the same field.
             if (this.pendingUpdates[field] === value) {
                 delete this.pendingUpdates[field];
             }
         }
     }
 
-    scheduleUpdate(field, value, delay = 0) {
-        const timerKey = `model:${field}`;
-        const previous = this.debounceTimers.get(timerKey);
+    scheduleUpdate(field, value, delay = 300) {
+        this.schedule(`model:${field}`, delay, () => {
+            this.update(field, value).catch(() => {});
+        });
+    }
+
+    schedule(key, delay, callback) {
+        const previous = this.debounceTimers.get(key);
 
         if (previous) {
             clearTimeout(previous);
         }
 
         const timer = setTimeout(() => {
-            this.debounceTimers.delete(timerKey);
+            this.debounceTimers.delete(key);
 
-            this.update(field, value).catch(() => {});
+            if (!this.destroyed) {
+                callback();
+            }
         }, delay);
 
-        this.debounceTimers.set(timerKey, timer);
+        this.debounceTimers.set(key, timer);
     }
 
-    async call(action, params = []) {
+    cancelScheduled(key) {
+        const timer = this.debounceTimers.get(key);
+
+        if (timer) {
+            clearTimeout(timer);
+            this.debounceTimers.delete(key);
+        }
+    }
+
+    async call(action, params = [], kwargs = {}) {
         return this.request({
             action,
             params,
+            kwargs,
         });
     }
 
     async submit(action, form) {
         return this.request({
-            updates: this.collectForm(form),
             action,
             params: [],
+            updates: { ...this.pendingUpdates },
+            data: this.collectForm(form),
         });
     }
 
-    async validateField(field) {
-        const form = field.form || this.element.querySelector("form");
-
-        if (!form) {
+    async validateField(input) {
+        if (!input || !this.belongsToComponent(input)) {
             return null;
         }
 
-        const model = this.runtime.getModelDirective(field);
+        const validation = this.runtime.getValidationDirective(input);
+        const model = this.runtime.getModelDirective(input);
 
-        if (!model?.field) {
+        const fieldName = validation?.field || model?.field;
+
+        if (!fieldName) {
+            return null;
+        }
+
+        const form = input.form || this.element.querySelector("form");
+
+        if (!form) {
             return null;
         }
 
         const result = await this.request(
             {
                 validate: {
-                    field: model.field,
+                    field: fieldName,
                     data: this.collectForm(form),
                 },
             },
@@ -221,7 +385,7 @@ export class LiveComponent {
         }
     }
 
-    renderErrors(fieldName, messages) {
+    renderErrors(fieldName, messages = []) {
         const container = this.findErrorContainer(fieldName);
 
         if (!container) {
@@ -232,9 +396,11 @@ export class LiveComponent {
 
         for (const message of messages) {
             const item = document.createElement("li");
-            item.textContent = message;
+            item.textContent = String(message);
             container.appendChild(item);
         }
+
+        container.hidden = messages.length === 0;
     }
 
     findField(fieldName) {
@@ -242,18 +408,25 @@ export class LiveComponent {
             const model = this.runtime.getModelDirective(input);
 
             return model?.field === fieldName;
+        }) || this.getElements(this.element, "*").find(input => {
+            const validation =
+                this.runtime.getValidationDirective(input);
+
+            return (
+                this.belongsToComponent(input) &&
+                validation?.field === fieldName
+            );
         }) || null;
     }
 
     findErrorContainer(fieldName) {
-        return [...this.element.querySelectorAll("[data-live-errors]")]
-            .find(container => {
-                return (
-                    this.runtime.getComponentRoot(container) ===
-                    this.element &&
-                    container.dataset.liveErrors === fieldName
-                );
-            }) || null;
+        return this.getElements(
+            this.element,
+            "[data-live-errors]"
+        ).find(container =>
+            this.belongsToComponent(container) &&
+            container.dataset.liveErrors === fieldName
+        ) || null;
     }
 
     async request(payload, options = {}) {
@@ -311,9 +484,7 @@ export class LiveComponent {
 
                 if (result.snapshot) {
                     this.snapshot = result.snapshot;
-
-                    this.element.dataset.liveSnapshot =
-                        result.snapshot;
+                    this.element.dataset.liveSnapshot = result.snapshot;
                 }
 
                 if (result.state) {
@@ -335,12 +506,14 @@ export class LiveComponent {
 
                 return result;
             } catch (error) {
-                this.runtime.emit("live:error", {
-                    component: this,
-                    error,
-                });
+                if (!this.destroyed) {
+                    this.runtime.emit("live:error", {
+                        component: this,
+                        error,
+                    });
 
-                console.error("[Djangospice Live]", error);
+                    console.error("[Djangospice Live]", error);
+                }
 
                 throw error;
             } finally {
@@ -350,6 +523,7 @@ export class LiveComponent {
             }
         };
 
+        // Keep snapshot-changing requests in order.
         const task = this.requestQueue.then(execute, execute);
 
         this.requestQueue = task.catch(() => undefined);
@@ -358,28 +532,32 @@ export class LiveComponent {
     }
 
     replaceHTML(html) {
+        const preservedInputs = this.capturePreservedInputs();
+        
+        if (this.destroyed) {
+            return;
+        }
+
         const template = document.createElement("template");
         template.innerHTML = html;
 
         this.preserveNestedComponents(template.content);
 
-        this.element.replaceChildren(
-            ...template.content.childNodes
-        );
+        this.element.replaceChildren(...template.content.childNodes);
 
-        // Old DOM nodes must not remain in the dirty-state baseline.
+        // The new DOM needs a new dirty-state baseline.
         this.initialValues = new WeakMap();
-
         this.captureInitialState();
 
         this.runtime.cleanupDetachedComponents();
-
         this.runtime.mount(this.element);
 
         this.runtime.emit("live:rendered", {
             component: this,
             element: this.element,
         });
+
+        this.restorePreservedInputs(preservedInputs);
     }
 
     preserveNestedComponents(fragment) {
@@ -400,9 +578,9 @@ export class LiveComponent {
                 continue;
             }
 
-            const replacement = incoming.find(element => {
-                return element.dataset.liveId === id;
-            });
+            const replacement = incoming.find(element =>
+                element.dataset.liveId === id
+            );
 
             if (replacement) {
                 replacement.replaceWith(currentRoot);
@@ -411,36 +589,24 @@ export class LiveComponent {
     }
 
     getNestedComponents() {
-        return [
-            ...this.element.querySelectorAll("[data-live]")
-        ].filter(element => {
-            return (
-                this.runtime.getComponentRoot(element) ===
-                this.element
+        return this.getElements(this.element, "[data-live]")
+            .filter(element =>
+                element !== this.element &&
+                this.belongsToComponent(element)
             );
-        });
     }
 
     setLoading(loading, action = null) {
         this.busy = loading;
 
-        const elements = [...this.element.querySelectorAll("*")];
+        const elements = this.getElements(this.element, "*");
 
         for (const element of elements) {
-            if (
-                this.runtime.getComponentRoot(element) !==
-                this.element
-            ) {
+            if (!this.belongsToComponent(element)) {
                 continue;
             }
 
-            const target = element.getAttribute("live:target");
-
-            if (
-                target &&
-                action &&
-                !target.split(/[\s,]+/).includes(action)
-            ) {
+            if (!LiveDirectives.matchesTarget(element, action)) {
                 continue;
             }
 
@@ -454,7 +620,7 @@ export class LiveComponent {
             }
 
             if (LiveDirectives.modifier(directive, "attr")) {
-                const attribute = directive.value.trim() || "disabled";
+                const attribute = directive.value || "disabled";
 
                 if (loading) {
                     if (!this.loadingAttributes.has(element)) {
@@ -517,4 +683,3 @@ export class LiveComponent {
         this.runtime.unregister(this.id, this);
     }
 }
-
