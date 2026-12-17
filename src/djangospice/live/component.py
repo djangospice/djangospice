@@ -359,10 +359,18 @@ class LiveComponent(Executable, Component):
     # ------------------------------------------------------------------
 
     def get_live_context(self) -> dict[str, Any]:
-        """Build the context required to render this component."""
+        """
+        Build the rendering context required by this component.
+
+        Declared state variables are automatically exposed as
+        top-level template context variables.
+        """
+        state = self.get_state()
+
         return {
+            **state,
             "component": self,
-            "state": self.get_state(),
+            "state": state,
             "computed": self.get_computed(),
             "actions": self.get_live_actions(),
         }
