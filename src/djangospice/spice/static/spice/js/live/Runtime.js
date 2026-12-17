@@ -1,6 +1,6 @@
-import {LiveComponent} from "./Component.js"
-import {LiveDirectives} from "./Directives.js"
 
+import { LiveComponent } from "./Component.js";
+import { LiveDirectives } from "./Directives.js";
 
 const DEFAULT_DEBOUNCE = 300;
 
@@ -10,6 +10,10 @@ export class LiveRuntime {
 
         this.components = new Map();
         this.events = new EventTarget();
+
+        this.onceDirectives = new WeakMap();
+        this.elementIds = new WeakMap();
+        this.nextElementId = 1;
 
         this.onClick = this.onClick.bind(this);
         this.onSubmit = this.onSubmit.bind(this);
@@ -32,6 +36,7 @@ export class LiveRuntime {
         root.addEventListener("blur", this.onBlur, true);
 
         this.mount(root);
+        this.restoreInitialInputs();
 
         return this;
     }
@@ -43,9 +48,7 @@ export class LiveRuntime {
             elements.push(root);
         }
 
-        elements.push(
-            ...root.querySelectorAll("[data-live]")
-        );
+        elements.push(...root.querySelectorAll("[data-live]"));
 
         for (const element of elements) {
             if (element.dataset.liveInitialized === "true") {
@@ -85,7 +88,6 @@ export class LiveRuntime {
             }
 
             const component = new LiveComponent(element, this);
-
             component.initialize();
         }
     }
@@ -112,6 +114,29 @@ export class LiveRuntime {
         }
     }
 
+    restoreInitialInputs() {
+        for (const component of this.components.values()) {
+            for (const input of component.getModelInputs()) {
+                const model = this.getModelDirective(input);
+
+                if (!model || input.type === "hidden") {
+                    continue;
+                }
+
+                // Only clear fields whose initial server state is empty.
+                const value = component.state[model.field];
+
+                if (
+                    value === "" ||
+                    value === null ||
+                    value === undefined
+                ) {
+                    input.value = "";
+                }
+            }
+        }
+    }
+
     cleanupDetachedComponents() {
         for (const component of this.components.values()) {
             if (!component.element.isConnected) {
@@ -126,24 +151,21 @@ export class LiveRuntime {
             "live:model"
         );
 
-        if (!directive) {
-            return null;
-        }
-
-        const field = directive.value.trim();
-
-        if (!field) {
+        if (!directive || !directive.value) {
             return null;
         }
 
         const lazy = LiveDirectives.modifier(directive, "lazy");
 
         return {
-            field,
+            field: directive.value,
             modifier: lazy ? "lazy" : "input",
             debounce: lazy
                 ? 0
-                : LiveDirectives.debounce(directive),
+                : LiveDirectives.debounce(
+                    directive,
+                    DEFAULT_DEBOUNCE
+                ),
         };
     }
 
@@ -153,21 +175,20 @@ export class LiveRuntime {
             "live:validate"
         );
 
-        if (!directive) {
+        if (!directive || !directive.value) {
             return null;
         }
 
-        const modifiers = directive.modifiers;
-
-        const isBlur = modifiers.includes("blur");
-        const isChange = modifiers.includes("change");
+        const onBlur = LiveDirectives.modifier(directive, "blur");
+        const onChange = LiveDirectives.modifier(directive, "change");
 
         return {
-            field: directive.value.trim(),
-            modifiers,
+            field: directive.value,
+            modifiers: directive.modifiers,
+            event: onBlur ? "blur" : onChange ? "change" : "input",
             debounce: LiveDirectives.debounce(
                 directive,
-                isBlur || isChange ? 0 : DEFAULT_DEBOUNCE
+                onBlur || onChange ? 0 : DEFAULT_DEBOUNCE
             ),
         };
     }
@@ -210,7 +231,336 @@ export class LiveRuntime {
         return null;
     }
 
+    getElementId(element) {
+        let id = this.elementIds.get(element);
+
+        if (!id) {
+            id = this.nextElementId++;
+            this.elementIds.set(element, id);
+        }
+
+        return id;
+    }
+
+    applyEventModifiers(event, element, directive) {
+        if (
+            LiveDirectives.shouldRunSelf(directive) &&
+            event.target !== element
+        ) {
+            return false;
+        }
+
+        if (LiveDirectives.shouldPrevent(directive)) {
+            event.preventDefault();
+        }
+
+        if (LiveDirectives.shouldStop(directive)) {
+            event.stopPropagation();
+        }
+
+        if (LiveDirectives.shouldRunOnce(directive)) {
+            let consumed = this.onceDirectives.get(element);
+
+            if (!consumed) {
+                consumed = new Set();
+                this.onceDirectives.set(element, consumed);
+            }
+
+            if (consumed.has(directive.attribute)) {
+                return false;
+            }
+
+            consumed.add(directive.attribute);
+        }
+
+        return true;
+    }
+
+    handleAction(element, directiveName, options = {}) {
+        const directive = LiveDirectives.find(
+            element,
+            directiveName
+        );
+
+        const action = directive?.value?.trim();
+
+        if (!action) {
+            return;
+        }
+
+        const component = this.findComponent(element);
+
+        if (!component || component.destroyed) {
+            return;
+        }
+
+        const value = options.withValue
+            ? component.readInput(element)
+            : undefined;
+
+        const kwargs = {};
+
+        if (
+            options.withValue &&
+            element.name &&
+            value !== undefined
+        ) {
+            kwargs[element.name] = value;
+        }
+
+        const invoke = () => {
+            if (component.destroyed) {
+                return;
+            }
+
+            component.call(
+                action,
+                options.params || [],
+                kwargs
+            ).catch(() => {});
+        };
+
+        const debounce = Math.max(0, options.debounce ?? 0);
+
+        if (debounce > 0) {
+            const key = `action:${directiveName}:${this.getElementId(element)}`;
+
+            component.schedule(key, debounce, invoke);
+            return;
+        }
+
+        invoke();
+    } 
+
+    handleClear(event, element) {
+        const component = this.findComponent(element);
+        const directive = LiveDirectives.find(element, "live:clear");
+
+        if (!component || !directive?.value) {
+            return;
+        }
+
+        event.preventDefault();
+
+        if (!this.applyEventModifiers(event, element, directive)) {
+            return;
+        }
+
+        const target = directive.value.trim();
+
+        if (target === "form") {
+            const form = element.closest("form");
+
+            if (!form || this.findComponent(form) !== component) {
+                return;
+            }
+
+            this.clearForm(form);
+            return;
+        }
+
+        const input = Array.from(
+            component.element.querySelectorAll(
+                "input, textarea, select"
+            )
+        ).find(input =>
+            input.name === target &&
+            this.getComponentRoot(input) === component.element
+        );
+
+        if (!input) {
+            return;
+        }
+
+        this.clearInput(input);
+        input.focus();
+    }
+
+    clearForm(form) {
+        for (const input of form.querySelectorAll("input, textarea, select")) {
+            if (this.getComponentRoot(input) !== this.getComponentRoot(form)) {
+                continue;
+            }
+
+            this.clearInput(input);
+        }
+
+        this.clearFormValidation(form);
+    }
+
+    clearInput(input) {
+        if (input.disabled || ["button", "submit", "reset", "image"].includes(input.type)) {
+            return;
+        }
+
+        if (input.type === "checkbox" || input.type === "radio") {
+            input.checked = false;
+        } else if (input.tagName === "SELECT") {
+            if (input.multiple) {
+                for (const option of input.options) {
+                    option.selected = false;
+                }
+            } else {
+                input.selectedIndex = 0;
+            }
+        } else {
+            input.value = "";
+        }
+
+        const eventName =
+            input.tagName === "SELECT" ||
+            input.type === "checkbox" ||
+            input.type === "radio" ||
+            input.type === "file"
+                ? "change"
+                : "input";
+
+        input.dispatchEvent(
+            new Event(eventName, { bubbles: true })
+        );
+
+        this.clearInputValidation(input);
+    }
+
+    clearFormValidation(form) {
+        for (const input of form.querySelectorAll("input, textarea, select")) {
+            this.clearInputValidation(input);
+        }
+
+        const component = this.findComponent(form);
+
+        if (component) {
+            const errors = component.element.querySelectorAll(
+                "[data-live-error]"
+            );
+
+            for (const error of errors) {
+                error.textContent = "";
+                error.hidden = true;
+            }
+        }
+    }
+
+    clearInputValidation(input) {
+        input.removeAttribute("aria-invalid");
+        input.classList.remove("has-errors");
+
+        const name = input.name;
+
+        if (!name) {
+            return;
+        }
+
+        const component = this.findComponent(input);
+
+        if (!component) {
+            return;
+        }
+
+        const error = component.element.querySelector(
+            `[data-live-error-for="${CSS.escape(name)}"]`
+        );
+
+        if (error) {
+            error.textContent = "";
+            error.hidden = true;
+        }
+    }
+
+    handleReset(event, element) {
+        const component = this.findComponent(element);
+        const directive = LiveDirectives.find(element, "live:reset");
+
+        if (!component || !directive?.value) {
+            return;
+        }
+
+        event.preventDefault();
+
+        if (!this.applyEventModifiers(event, element, directive)) {
+            return;
+        }
+
+        const target = directive.value.trim();
+
+        if (target === "form") {
+            const form = element.closest("form");
+
+            if (
+                !form ||
+                this.getComponentRoot(form) !== component.element
+            ) {
+                return;
+            }
+
+            this.resetForm(form);
+            return;
+        }
+
+        const input = Array.from(
+            component.element.querySelectorAll(
+                "input, textarea, select"
+            )
+        ).find(input =>
+            input.name === target &&
+            this.getComponentRoot(input) === component.element
+        );
+
+        if (!input) {
+            return;
+        }
+
+        this.resetInput(input);
+    }
+
+    resetForm(form) {
+        for (const input of form.querySelectorAll("input, textarea, select")) {
+
+            if (this.getComponentRoot(input) !== this.getComponentRoot(form)) {
+                continue;
+            }
+
+            this.resetInput(input);
+        }
+
+        this.clearFormValidation(form);
+    }
+
+    resetInput(input) {
+        const component = this.findComponent(input);
+
+        if (!component) {
+            return;
+        }
+
+        component.resetInput(input);
+        this.clearInputValidation(input);
+    }
+
     onClick(event) {
+        // Handle live:clear.
+        const clearTarget = this.findDirectiveTarget(
+            event.target,
+            "live:clear"
+        );
+
+        if (clearTarget) {
+            this.handleClear(event, clearTarget);
+            return;
+        }
+
+        // Handle live:reset.
+        const resetTarget = this.findDirectiveTarget(
+            event.target,
+            "live:reset"
+        );
+
+        if (resetTarget) {
+            this.handleReset(event, resetTarget);
+            return;
+        }
+
+        // Handle live:click.
         const target = this.findDirectiveTarget(
             event.target,
             "live:click"
@@ -222,22 +572,26 @@ export class LiveRuntime {
 
         const component = this.findComponent(target);
         const directive = LiveDirectives.find(target, "live:click");
-        const action = directive?.value.trim();
 
-        if (!component || !action) {
+        if (!component || !directive?.value) {
             return;
         }
 
-        if (LiveDirectives.modifier(directive, "prevent")) {
-            event.preventDefault();
-        } else if (
-            target.tagName === "A" ||
-            target.tagName === "BUTTON"
+        if (
+            target.matches("a, button") ||
+            target.getAttribute("role") === "button" ||
+            LiveDirectives.modifier(directive, "prevent")
         ) {
             event.preventDefault();
         }
 
-        component.call(action).catch(() => {});
+        if (!this.applyEventModifiers(event, target, directive)) {
+            return;
+        }
+
+        this.handleAction(target, "live:click", {
+            debounce: LiveDirectives.debounce(directive, 0),
+        });
     }
 
     onSubmit(event) {
@@ -252,15 +606,19 @@ export class LiveRuntime {
 
         const component = this.findComponent(form);
         const directive = LiveDirectives.find(form, "live:submit");
-        const action = directive?.value.trim();
 
-        if (!component || !action) {
+        if (!component || !directive?.value) {
             return;
         }
 
+        // A Live submit always takes precedence over native submission.
         event.preventDefault();
 
-        component.submit(action, form).catch(() => {});
+        if (!this.applyEventModifiers(event, form, directive)) {
+            return;
+        }
+
+        component.submit(directive.value, form).catch(() => {});
     }
 
     onInput(event) {
@@ -272,6 +630,27 @@ export class LiveRuntime {
 
         this.handleModel(input, "input");
         this.handleValidation(input, "input");
+
+        const directive = LiveDirectives.find(input, "live:input");
+
+        if (directive?.value) {
+            if (
+                LiveDirectives.modifier(directive, "prevent")
+            ) {
+                event.preventDefault();
+            }
+
+            if (this.applyEventModifiers(event, input, directive)) {
+                this.handleAction(input, "live:input", {
+                    withValue: true,
+                    debounce: LiveDirectives.debounce(
+                        directive,
+                        DEFAULT_DEBOUNCE
+                    ),
+                });
+            }
+        }
+
         this.updateDirtyState(input);
     }
 
@@ -284,6 +663,24 @@ export class LiveRuntime {
 
         this.handleModel(input, "change");
         this.handleValidation(input, "change");
+
+        const directive = LiveDirectives.find(input, "live:select");
+
+        if (directive?.value) {
+            if (
+                LiveDirectives.modifier(directive, "prevent")
+            ) {
+                event.preventDefault();
+            }
+
+            if (this.applyEventModifiers(event, input, directive)) {
+                this.handleAction(input, "live:select", {
+                    withValue: true,
+                    debounce: LiveDirectives.debounce(directive, 0),
+                });
+            }
+        }
+
         this.updateDirtyState(input);
     }
 
@@ -346,30 +743,17 @@ export class LiveRuntime {
     handleValidation(input, eventType) {
         const directive = this.getValidationDirective(input);
 
-        if (!directive || !directive.field) {
+        if (!directive) {
+            return;
+        }
+
+        if (directive.event !== eventType) {
             return;
         }
 
         const component = this.findComponent(input);
 
         if (!component) {
-            return;
-        }
-
-        const modifiers = directive.modifiers;
-
-        const onBlur = modifiers.includes("blur");
-        const onChange = modifiers.includes("change");
-
-        if (onBlur && eventType !== "blur") {
-            return;
-        }
-
-        if (onChange && eventType !== "change") {
-            return;
-        }
-
-        if (!onBlur && !onChange && eventType !== "input") {
             return;
         }
 
@@ -389,19 +773,10 @@ export class LiveRuntime {
         }
 
         const timerKey = `validate:${fieldName}`;
-        const previous = component.debounceTimers.get(timerKey);
 
-        if (previous) {
-            clearTimeout(previous);
-        }
-
-        const timer = setTimeout(() => {
-            component.debounceTimers.delete(timerKey);
-
+        component.schedule(timerKey, delay, () => {
             component.validateField(input).catch(() => {});
-        }, delay);
-
-        component.debounceTimers.set(timerKey, timer);
+        });
     }
 
     updateDirtyState(input) {
@@ -443,12 +818,14 @@ export class LiveRuntime {
         }
 
         const indicators = [
-            ...component.element.querySelectorAll("*")
+            component.element,
+            ...component.element.querySelectorAll("*"),
         ];
 
         for (const element of indicators) {
             if (
-                this.getComponentRoot(element) !== component.element ||
+                component.runtime.getComponentRoot(element) !==
+                component.element ||
                 !LiveDirectives.has(element, "live:dirty")
             ) {
                 continue;
@@ -467,7 +844,6 @@ export class LiveRuntime {
     }
 
     getCsrfToken() {
-        // Prefer Django's masked token from the rendered form.
         const input = document.querySelector(
             'input[name="csrfmiddlewaretoken"]'
         );
@@ -476,18 +852,20 @@ export class LiveRuntime {
             return input.value;
         }
 
-        // Fall back to the CSRF cookie.
         const cookie = document.cookie
             .split("; ")
             .find(item => item.startsWith("csrftoken="));
 
         if (cookie) {
-            return decodeURIComponent(
-                cookie.slice("csrftoken=".length)
-            );
+            try {
+                return decodeURIComponent(
+                    cookie.slice("csrftoken=".length)
+                );
+            } catch {
+                return cookie.slice("csrftoken=".length);
+            }
         }
 
-        // Support projects exposing the token through a meta tag.
         return document.querySelector(
             'meta[name="csrf-token"]'
         )?.content || "";
