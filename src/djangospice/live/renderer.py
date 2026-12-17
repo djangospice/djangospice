@@ -66,7 +66,7 @@ class LiveRenderer:
     # Context
     # ------------------------------------------------------------------
 
-    def get_context(self) -> dict[str, Any]:
+    def get_context_data(self) -> dict[str, Any]:
         """Build the component rendering context."""
 
         context = self.component.get_context_data()
@@ -105,7 +105,7 @@ class LiveRenderer:
         self.component.before_render()
 
         try:
-            context = self.get_context()
+            context = self.get_context_data()
             content = self.render_template(context)
 
         finally:
