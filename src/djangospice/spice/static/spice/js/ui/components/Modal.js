@@ -344,7 +344,7 @@ export class Modal {
             trigger: this.modalTriggers.get(modal) ?? null,
         });
 
-        this.dispatchDOMEvent(modal, "spice:modal:shown", {
+        this.dispatchDOMEvent(modal, "modal:shown", {
             modal,
             reason: options.reason ?? "programmatic",
         });
@@ -393,7 +393,7 @@ export class Modal {
             trigger,
         });
 
-        this.dispatchDOMEvent(modal, "spice:modal:hidden", {
+        this.dispatchDOMEvent(modal, "modal:hidden", {
             modal,
             reason: options.reason ?? "programmatic",
         });
