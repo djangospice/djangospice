@@ -1,0 +1,113 @@
+{% load i18n %}
+{% load widget_tweaks %}
+{% load l10n %}
+           
+
+<div
+    id="filterModal"
+    data-modal
+    class="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/30 px-4 py-10 backdrop-blur-[2px] sm:py-16">
+
+    <div class="flex w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
+
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
+            <div class="flex items-start gap-3">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">         
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" >
+                        <path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/>
+                    </svg>
+                </div>
+
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-900">
+                        {% trans "Advanced filters" %}
+                    </h3>
+                    <p class="mt-0.5 text-xs text-slate-500">
+                        {% trans "Refine your results using multiple criteria." %}
+                    </p>
+                </div>
+            </div>
+
+            <button
+                type="button"
+                data-dismiss="modal"
+                aria-label="{% trans 'Close' %}"
+                class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
+                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Form -->
+        <form
+            hx-get="{{ table_url }}"
+            hx-target="{{ table_target }}"
+            hx-swap="outerHTML"
+            hx-push-url="false"
+            class="flex flex-col">
+
+            <!-- Filter fields -->
+            <div class="px-5 py-5 sm:px-6">
+                
+
+                <div class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                    <div class="flex flex-col gap-4">
+                        {% for field in filterset.form %}
+                            <div class="w-full">
+                                <label class="mb-1 block text-sm font-semibold">
+                                    {{ field.label }}
+                                </label>
+
+                                {% render_field field %}
+
+                                {% if field.help_text %}
+                                    <p class="mt-1 text-xs text-gray-500">
+                                        {{ field.help_text }}
+                                    </p>
+                                {% endif %}
+
+                                {% for error in field.errors %}
+                                    <p class="mt-1 text-xs text-red-600">{{ error }}</p>
+                                {% endfor %}
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+
+                <button
+                    type="button"
+                    hx-get="{{ table_url }}"
+                    hx-target="{{ table_target }}"
+                    hx-swap="outerHTML"
+                    hx-push-url="false"
+                    data-action="toggle-filters"
+                    class="inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-200/70 hover:text-slate-900">
+                    {% trans "Clear filters" %}
+                </button>
+
+                <div class="flex flex-col-reverse gap-2 sm:flex-row">
+                    <button
+                        type="button"
+                        data-dismiss="modal"
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50">
+                        {% trans "Cancel" %}
+                    </button>
+
+                    <button
+                        type="submit"
+                        data-action="toggle-filters"
+                        class="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+                        {% trans "Apply filters" %}
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
