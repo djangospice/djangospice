@@ -25,13 +25,12 @@ Djangospice introduces a collection of capabilities, including:
 - **Jobs** – Background job processing.
 - **Events** – Event-driven application architecture.
 - **Sockets** – Real-time application communication.
-- **Executables** – Reusable executable application units.
 - **Notifications** – Application notification capabilities.
 - **Plugins** – Modular application extensions.
 - **Assets** – Frontend asset management.
 - **Tables** – Structured data presentation.
 - **Models** – Extended model capabilities.
-- **Exports and Imports** – Data exchange functionality.
+- **Imports and Exports** – Data exchange functionality.
 - **Lookup** – Reusable lookup functionality.
 - **Filters** – Structured data filtering.
 - **Forms** – Application form capabilities.
