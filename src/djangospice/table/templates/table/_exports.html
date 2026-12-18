@@ -1,0 +1,54 @@
+{% load i18n %}
+{% load l10n %}
+
+<div class="flex-none">
+    <div class="relative w-full">
+
+        <button
+            type="button"
+            data-toggle="dropdown"
+            data-target="#exportDropdownMenu"
+            class="btn btn-secondary flex w-full items-center justify-center gap-2 font-semibold sm:w-auto">
+
+            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg"
+                fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v4h16v-4"/>
+            </svg>
+
+            {% trans "Export" %}
+
+            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg"
+                fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="m6 9 6 6 6-6"/>
+            </svg>
+        </button>
+
+        <div id="exportDropdownMenu"
+            data-dropdown
+            class="absolute right-0 top-12 z-40 w-full sm:w-48 max-w-[calc(100vw-2rem)] rounded-xl border border-gray-200 bg-white py-2 shadow-lg">
+
+            <button
+                hx-get="{{ widget.export_excel }}"
+                hx-target="{{ table_target }}"
+                hx-swap="none"
+                hx-push-url="false"
+                class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-gray-50">
+
+                {% trans "Excel" %}
+            </button>
+
+            <button
+                hx-get="{{ widget.export_csv }}"
+                hx-target="{{ table_target }}"
+                hx-swap="none"
+                hx-push-url="false"
+                class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-gray-50">
+
+                {% trans "CSV" %}
+            </button>
+
+        </div>
+    </div>
+</div>
