@@ -12,7 +12,7 @@
  * - Automatic initialization and cleanup
  */
 
-const SELECTOR = "select[data-spice-lookup]";
+const SELECTOR = "select[data-lookup]";
 const EVENT_PREFIX = "spice:lookup";
 
 const DEFAULTS = Object.freeze({
