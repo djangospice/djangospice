@@ -63,9 +63,10 @@ class Command(BaseCommand):
             return
 
         if action == "clean":
+            count = clean()
             self.stdout.write(
                 self.style.SUCCESS(
-                    f"Removed {clean()} generated file(s)."
+                    f"Removed {count} generated file(s)."
                 )
             )
             return
