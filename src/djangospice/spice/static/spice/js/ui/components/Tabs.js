@@ -430,7 +430,7 @@ export class Tabs {
 
             this.dispatchDOMEvent(
                 tab,
-                "spice:tab:shown",
+                "tab:shown",
                 detail
             );
         }
