@@ -366,7 +366,7 @@ export class Offcanvas {
             trigger: this.triggers.get(panel) ?? null,
         });
 
-        this.dispatchDOMEvent(panel, "spice:offcanvas:shown", {
+        this.dispatchDOMEvent(panel, "offcanvas:shown", {
             panel,
             reason: options.reason ?? "programmatic",
         });
@@ -434,7 +434,7 @@ export class Offcanvas {
             trigger,
         });
 
-        this.dispatchDOMEvent(panel, "spice:offcanvas:hidden", {
+        this.dispatchDOMEvent(panel, "offcanvas:hidden", {
             panel,
             reason: options.reason ?? "programmatic",
         });
