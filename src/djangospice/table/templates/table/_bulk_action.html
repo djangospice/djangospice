@@ -1,0 +1,133 @@
+
+{% load i18n %}
+{% load l10n %}
+
+{% if selectable %}
+
+<div class="flex-none min-w-0">
+    <div data-bulk-actions class="relative hidden">
+
+        <!-- Trigger -->
+        <button
+            type="button"
+            data-toggle="dropdown"
+            data-target="#bulk-action-menu-{{ table_id }}"
+            class="btn btn-secondary inline-flex w-full items-center justify-center gap-2 whitespace-nowrap sm:w-auto">
+
+            <!-- Checklist icon -->
+            <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-4 w-4 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <path d="M9 6h11M9 12h11M9 18h11" />
+                <path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2" />
+            </svg>
+
+            <span class="whitespace-nowrap">
+                {% trans "Actions" %}
+            </span>
+
+            <!-- Chevron icon -->
+            <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-3.5 w-3.5 shrink-0 transition-transform duration-200"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                data-chevron>
+                <path d="m5 7.5 5 5 5-5" />
+            </svg>
+        </button>
+
+        <form
+            id="bulk-actions-form-{{ table_id }}"
+            hx-target="{{ table_target }}"
+            hx-swap="outerHTML">
+
+            {% csrf_token %}
+
+            <!-- Selected record IDs -->
+            <div
+                data-hidden-inputs
+                data-param-name="{{ objects_parameter }}">
+            </div>
+
+            <!-- Dropdown menu -->
+            <div
+                id="bulk-action-menu-{{ table_id }}"
+                data-dropdown
+                class="hidden absolute left-0 top-full z-40
+                       min-w-max max-w-[calc(100vw-2rem)]
+                       rounded-xl border border-slate-200
+                       bg-white py-1.5
+                       shadow-xl shadow-slate-900/10
+                       sm:left-auto sm:right-0 sm:w-full">
+
+                <!-- Header -->
+                <div class="border-b border-slate-100 px-3 py-2">
+                    <p class="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        {% trans "Bulk actions" %}
+                    </p>
+                </div>
+
+                <!-- Actions -->
+                <ul class="space-y-0.5 p-1.5">
+                    {% for action in bulk_actions %}
+                        <li>
+                            <button
+                                type="button"
+                                name="action"
+                                value="{{ action.name }}"
+                                hx-{{ action.method }}="{{ action.url }}"
+                                hx-include="closest form"
+                                hx-target="{{ table_target }}"
+                                hx-swap="outerHTML"
+                                {% if action.confirm %}
+                                    hx-confirm="{{ action.confirm }}"
+                                {% endif %}
+                                class="group flex w-full items-center gap-3
+                                       whitespace-nowrap
+                                       rounded-lg px-3 py-2.5
+                                       text-left text-sm font-medium
+                                       transition-colors duration-150
+                                       focus:outline-none
+                                       {% if action.is_danger %}
+                                           text-red-600 hover:bg-red-50 focus:bg-red-50
+                                       {% else %}
+                                           text-slate-700 hover:bg-slate-50 focus:bg-slate-100
+                                       {% endif %}">
+
+                                {% if action.icon %}
+                                    <span class="flex h-5 w-5 shrink-0 items-center justify-center
+                                        {% if action.is_danger %}
+                                            text-red-500
+                                        {% else %}
+                                            text-slate-400 group-hover:text-slate-600
+                                        {% endif %}">
+                                        <i class="{{ action.icon }}"></i>
+                                    </span>
+                                {% endif %}
+
+                                <span class="shrink-0 whitespace-nowrap">
+                                    {{ action.label }}
+                                </span>
+                            </button>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endif %}
