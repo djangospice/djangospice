@@ -1,4 +1,15 @@
 
+const SIDEBAR_SELECTOR = '[data-sidebar], aside[id]';
+const SIDEBAR_TOGGLE_SELECTOR = '[data-toggle="sidebar"]';
+const SIDEBAR_BACKDROP_SELECTOR = '[data-sidebar-backdrop]';
+const SIDEBAR_BACKDROP_ID = 'spice-sidebar-backdrop';
+
+const SIDEBAR_OPEN_CLASS = 'translate-x-0';
+const SIDEBAR_CLOSED_CLASS = '-translate-x-full';
+const SIDEBAR_BACKDROP_HIDDEN_CLASS = 'hidden';
+
+const SIDEBAR_CLOSE_DELAY = 200;
+
 /**
  * Sidebar
  *
@@ -142,7 +153,7 @@ export class Sidebar {
      * Initialize sidebar states.
      */
     initStates(root = document) {
-        root.querySelectorAll('[data-sidebar], aside[id]').forEach(sidebar => {
+        root.querySelectorAll(SIDEBAR_SELECTOR).forEach(sidebar => {
             if (sidebar.dataset.open === 'true') {
                 this.show(sidebar);
             } else {
@@ -160,21 +171,21 @@ export class Sidebar {
      */
     handleClick = (e) => {
 
-        // Sidebar toggle
-        const toggle = e.target.closest('[data-toggle="sidebar"]');
+        // Sidebar toggle.
+        const toggle = e.target.closest(SIDEBAR_TOGGLE_SELECTOR);
 
         if (toggle) {
             this.handleToggle(toggle, e);
             return;
         }
 
-        // No active sidebar
+        // No active sidebar.
         if (!this.activeSidebar) return;
 
-        // Click inside sidebar
+        // Click inside sidebar.
         if (this.activeSidebar.contains(e.target)) return;
 
-        // Click outside sidebar (mobile and desktop)
+        // Click outside sidebar.
         this.close();
     };
 
@@ -192,7 +203,8 @@ export class Sidebar {
         e.preventDefault();
         e.stopPropagation();
 
-        const targetSelector = toggle.dataset.target || toggle.getAttribute('href');
+        const targetSelector =
+            toggle.dataset.target || toggle.getAttribute('href');
 
         if (!targetSelector || targetSelector === '#') return;
 
@@ -240,8 +252,8 @@ export class Sidebar {
 
         clearTimeout(this.closeTimer);
 
-        sidebar.classList.remove('-translate-x-full');
-        sidebar.classList.add('translate-x-0');
+        sidebar.classList.remove(SIDEBAR_CLOSED_CLASS);
+        sidebar.classList.add(SIDEBAR_OPEN_CLASS);
 
         this.activeSidebar = sidebar;
 
@@ -253,7 +265,7 @@ export class Sidebar {
         });
 
         sidebar.dispatchEvent(
-            new CustomEvent('spice:sidebar:shown', { bubbles: true })
+            new CustomEvent('sidebar:shown', { bubbles: true })
         );
     }
 
@@ -263,8 +275,8 @@ export class Sidebar {
     close(sidebar = this.activeSidebar) {
         if (!sidebar || this.activeSidebar !== sidebar) return;
 
-        sidebar.classList.remove('translate-x-0');
-        sidebar.classList.add('-translate-x-full');
+        sidebar.classList.remove(SIDEBAR_OPEN_CLASS);
+        sidebar.classList.add(SIDEBAR_CLOSED_CLASS);
 
         this.hideBackdrop();
 
@@ -283,7 +295,7 @@ export class Sidebar {
         });
 
         sidebar.dispatchEvent(
-            new CustomEvent('spice:sidebar:hidden', { bubbles: true })
+            new CustomEvent('sidebar:hidden', { bubbles: true })
         );
     }
 
@@ -293,8 +305,8 @@ export class Sidebar {
     hide(sidebar) {
         if (!sidebar) return;
 
-        sidebar.classList.remove('translate-x-0');
-        sidebar.classList.add('-translate-x-full');
+        sidebar.classList.remove(SIDEBAR_OPEN_CLASS);
+        sidebar.classList.add(SIDEBAR_CLOSED_CLASS);
 
         if (this.activeSidebar === sidebar) {
             this.activeSidebar = null;
@@ -309,12 +321,12 @@ export class Sidebar {
      * Show or create sidebar backdrop.
      */
     showBackdrop() {
-        let backdrop = document.querySelector('#spice-sidebar-backdrop');
+        let backdrop = document.getElementById(SIDEBAR_BACKDROP_ID);
 
         if (!backdrop) {
             backdrop = document.createElement('div');
 
-            backdrop.id = 'spice-sidebar-backdrop';
+            backdrop.id = SIDEBAR_BACKDROP_ID;
 
             backdrop.className = [
                 'fixed',
@@ -327,11 +339,11 @@ export class Sidebar {
                 'opacity-0'
             ].join(' ');
 
-            backdrop.setAttribute('data-sidebar-backdrop', '');
+            backdrop.setAttribute(SIDEBAR_BACKDROP_SELECTOR.slice(1, -1), '');
 
             document.body.appendChild(backdrop);
         } else {
-            backdrop.classList.remove('hidden');
+            backdrop.classList.remove(SIDEBAR_BACKDROP_HIDDEN_CLASS);
         }
 
         this.backdrop = backdrop;
@@ -351,11 +363,13 @@ export class Sidebar {
 
         backdrop.classList.add('opacity-0');
 
+        clearTimeout(this.closeTimer);
+
         this.closeTimer = setTimeout(() => {
             if (this.activeSidebar) return;
 
-            backdrop.classList.add('hidden');
-        }, 200);
+            backdrop.classList.add(SIDEBAR_BACKDROP_HIDDEN_CLASS);
+        }, SIDEBAR_CLOSE_DELAY);
     }
 
     // ---------------------------------------------------------
