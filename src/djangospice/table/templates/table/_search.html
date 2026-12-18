@@ -1,0 +1,69 @@
+{% load i18n %}
+{% load l10n %}
+
+<div class="table-search">
+
+    <!-- Search icon -->
+    <div class="table-search-icon">
+        <svg xmlns="http://www.w3.org/2000/svg"
+            fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <circle cx="11" cy="11" r="7" stroke-width="2"/>
+            <path stroke-linecap="round" stroke-width="2" d="m16 16 4 4"/>
+        </svg>
+    </div>
+
+    <form hx-get="{{ table_url }}"
+        hx-trigger="submit"
+        hx-target="{{ table_target }}"
+        hx-swap="outerHTML"
+        hx-push-url="false">
+
+        <input
+            type="search"
+            name="{{ search_parameter }}"
+            value="{{ search_term }}"
+            placeholder="Search here..."
+            autocomplete="off"
+            class="table-search-input">
+    </form>
+
+    <!-- Right-side actions -->
+    <div class="table-search-actions">
+
+        <!-- Reset -->
+        <button
+            type="button"
+            hx-get="{{ table_url }}"
+            hx-target="{{ table_target }}"
+            hx-swap="outerHTML"
+            hx-push-url="false"
+            title="{% trans 'Reset search and filters' %}"
+            aria-label="{% trans 'Reset search and filters' %}"
+            class="table-search-button">
+
+            <svg xmlns="http://www.w3.org/2000/svg"
+                fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                    stroke-width="2" d="M6 18 18 6M6 6l12 12"/>
+            </svg>
+        </button>
+
+        <!-- Filter -->
+        <button
+            type="button"
+            data-toggle="modal"
+            data-target="#filterModal"
+            title="{% trans 'Show filter options' %}"
+            aria-label="{% trans 'Show filter options' %}"
+            class="table-search-button table-filter-button">
+
+            <svg xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24" fill="currentColor">
+                <path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/>
+            </svg>
+
+            <span>{% trans "Filter" %}</span>
+        </button>
+
+    </div>
+</div>
