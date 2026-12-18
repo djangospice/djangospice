@@ -1,5 +1,5 @@
 
-const COLLAPSE_SELECTOR = "[data-collapse-content]";
+const COLLAPSE_SELECTOR = "[data-collapse]";
 const TOGGLE_SELECTOR = '[data-toggle="collapse"]';
 
 export class Collapse {
@@ -240,7 +240,7 @@ export class Collapse {
 
         this.dispatchDOMEvent(
             element,
-            "spice:collapse:shown",
+            "collapse:shown",
             detail
         );
 
@@ -275,7 +275,7 @@ export class Collapse {
 
         this.dispatchDOMEvent(
             element,
-            "spice:collapse:hidden",
+            "collapse:hidden",
             detail
         );
 
