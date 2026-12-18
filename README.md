@@ -160,15 +160,6 @@ This installs:
 
 You can now use the `djangospice` command to access the framework's command-line tools.
 
-## Installing the CLI Independently
-
-The Djangospice CLI can also be installed independently:
-
-```bash
-pip install djangospice-cli
-```
-
-This option is useful when you only need the command-line tools for generating projects and application boilerplates without explicitly installing the framework runtime as a separate package.
 
 ## Verifying the Installation
 
@@ -196,11 +187,6 @@ pip install --upgrade djangospice
 
 This also updates the CLI dependency according to the package's declared dependency requirements.
 
-To upgrade the CLI independently:
-
-```bash
-pip install --upgrade djangospice-cli
-```
 
 **Djangospice — An extension of Django. Fluent. Elegant. Beyond.**
 
