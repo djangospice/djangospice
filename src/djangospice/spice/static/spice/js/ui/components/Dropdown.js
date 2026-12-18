@@ -1,5 +1,5 @@
 
-const MENU_SELECTOR = "[data-dropdown-menu]";
+const MENU_SELECTOR = "[data-dropdown]";
 const TOGGLE_SELECTOR = '[data-toggle="dropdown"]';
 
 const ITEM_SELECTOR = [
@@ -372,7 +372,7 @@ export class Dropdown {
 
         this.dispatchDOMEvent(
             menu,
-            "spice:dropdown:shown",
+            "dropdown:shown",
             detail
         );
 
@@ -408,7 +408,7 @@ export class Dropdown {
 
         this.dispatchDOMEvent(
             menu,
-            "spice:dropdown:hidden",
+            "dropdown:hidden",
             detail
         );
 
