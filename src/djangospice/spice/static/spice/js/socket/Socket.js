@@ -59,6 +59,11 @@ export class Socket {
         this.app = app;
         this.initialized = true;
 
+        if (app.enableSocket === false) {
+            this.log("info", "Connection disabled.");
+            return this;
+        }
+
         this.connect().catch((error) => {
             this.reportError(error, "connection");
         });
@@ -79,15 +84,13 @@ export class Socket {
     }
 
     reportError(error, source = "socket") {
+        this.log("error", `${source} error.`, error);
+
         if (typeof this.app?.handleError === "function") {
             this.app.handleError(error, {
                 source: `realtime:${source}`,
             });
-
-            return;
         }
-
-        console.error(`Socket: ${source} error.`, error);
     }
 
     // Configuration
@@ -247,6 +250,13 @@ export class Socket {
                 this.setStatus("connected", event);
                 this.emit("open", event);
 
+                this.log(
+                    "info",
+                    wasReconnecting
+                        ? "Connection restored."
+                        : "Connected."
+                );
+
                 if (wasReconnecting) {
                     this.emit("reconnected", event);
                 }
@@ -279,6 +289,11 @@ export class Socket {
 
                 this.setStatus("disconnected", event);
                 this.emit("close", event);
+
+                this.log(
+                    "info",
+                    `Disconnected (code: ${event.code}).`
+                );
 
                 settle(
                     reject,
@@ -384,6 +399,12 @@ export class Socket {
             // Publish to the application event bus.
             this.app?.events?.emit(data.event, data.data);
         }
+    }
+
+    log(level, message, ...args) {
+        const prefix = "Djangospice Socket:";
+
+        console[level]?.(prefix, message, ...args);
     }
 
     // Events
@@ -504,6 +525,11 @@ export class Socket {
         );
 
         this.retries++;
+
+        this.log(
+            "info",
+            `Reconnecting (attempt ${this.retries + 1}) in ${delay}ms.`
+        );
 
         this.setStatus("reconnecting", {
             attempt: this.retries,

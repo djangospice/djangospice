@@ -8,4 +8,4 @@ export {LiveComponent} from "./Component.js";
 
 export {LiveRuntime} from "./Runtime.js";
 
-export {LiveService} from "./Live.js";
+export {Live} from "./Live.js";

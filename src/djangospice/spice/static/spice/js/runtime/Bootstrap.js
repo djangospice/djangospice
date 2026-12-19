@@ -1,52 +1,82 @@
-
+import { Socket } from "../socket/Socket.js";
+import { UI } from "../ui/UI.js";
 import { Application } from "./Application.js";
 
-/**
- * Creates an application instance without starting it.
- *
- * Use this when application setup and startup need to be
- * controlled separately.
- */
-export function createApplication(options = {}) {
-    return new Application(options);
-}
 
 /**
- * Configures and starts an application.
- *
- * The configure callback is responsible for registering
- * application-specific services, components, integrations,
- * controllers, plugins and initializers.
- *
- * @param {Object} options
- * @param {Object} options.options Application constructor options
- * @param {Function} options.configure Application configuration callback
- * @returns {Promise<Application>}
+ * Djangospice Bootstrap
  */
-export async function bootstrapApplication({options = {}, configure = null} = {}) {
-    const app = createApplication(options);
+export class Bootstrap {
 
-    if (configure !== null && typeof configure !== "function") {
-        throw new TypeError(
-            "configure must be a function or null."
-        );
+    /**
+     * Create application.
+     */
+    static app(options = {}) {
+        return new Application({
+            ...options,
+        });
     }
 
-    // Register application resources before startup.
-    if (configure) {
+
+    /**
+     * Register core application services.
+     */
+    static boot(app, options = {}) {
+        if (!app) {
+            throw new TypeError(
+                "register requires an Application instance."
+            );
+        }
+
+        const {
+            services = {},
+            ui = {},
+        } = options;
+
+        const definitions = {
+            socket: [Socket, services.socket ?? {}],
+        };
+
+        const registered = [];
+
         try {
-            await configure(app);
+            // Core services
+            for (const [name, [ServiceClass, serviceOptions]] of
+                Object.entries(definitions)) {
+
+                if (app.services.has(name)) {
+                    continue;
+                }
+
+                app.services.register(
+                    name,
+                    new ServiceClass(serviceOptions)
+                );
+
+                registered.push(name);
+            }
+
+            // UI functionality
+            UI.register(app, ui);
+
+            return app;
+
         } catch (error) {
-            app.handleError(error, {
-                phase: "configuration"
-            });
+            // Roll back core services registered by this operation.
+            for (const name of registered.reverse()) {
+                try {
+                    app.services.unregister(name);
+                } catch (rollbackError) {
+                    app.handleError?.(rollbackError, {
+                        phase: "core-registration-rollback",
+                        service: name,
+                    });
+                }
+            }
 
             throw error;
         }
     }
 
-    // Initialize the application and optionally mount its root.
-    await app.start();
-
-    return app;
 }
+
