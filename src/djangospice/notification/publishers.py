@@ -1,5 +1,3 @@
-from django.db import transaction
-
 from djangospice.socket.broadcast import Broadcast
 
 from .models import Notification
@@ -32,48 +30,43 @@ def broadcast_read_all(recipient_id: str) -> None:
 def notification_created(notification: Notification) -> None:
     notification = payload(notification)
 
-    transaction.on_commit(
-        lambda: broadcast_event(
-            event="notification_created",
-            notification=notification,
-        )
+    broadcast_event(
+        event="notification_created",
+        notification=notification,
     )
+    
 
 
 def notification_read(notification: Notification) -> None:
     notification = payload(notification)
 
-    transaction.on_commit(
-        lambda: broadcast_event(
-            event="notification_read",
-            notification=notification,
-        )
+    broadcast_event(
+        event="notification_read",
+        notification=notification,
     )
+    
 
 
 def notification_unread(notification: Notification) -> None:
     notification = payload(notification)
 
-    transaction.on_commit(
-        lambda: broadcast_event(
-            event="notification_unread",
-            notification=notification,
-        )
+    broadcast_event(
+        event="notification_unread",
+        notification=notification,
     )
+    
 
 
 def notification_deleted(notification: Notification) -> None:
     notification = payload(notification)
 
-    transaction.on_commit(
-        lambda: broadcast_event(
-            event="notification_deleted",
-            notification=notification,
-        )
+    broadcast_event(
+        event="notification_deleted",
+        notification=notification,
     )
+    
 
 
 def notification_read_all(recipient_id) -> None:
-    transaction.on_commit(
-        lambda: broadcast_read_all(recipient_id)
-    )
+    broadcast_read_all(recipient_id)
+    

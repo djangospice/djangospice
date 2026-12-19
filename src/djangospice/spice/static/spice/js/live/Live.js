@@ -1,6 +1,6 @@
 import { LiveRuntime } from "./Runtime";
 
-export class LiveService {
+export class Live{
     constructor(options = {}) {
         this.options = options;
         this.runtime = new LiveRuntime(options);

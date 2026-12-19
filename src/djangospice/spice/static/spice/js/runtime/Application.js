@@ -28,6 +28,7 @@ export class Application {
             name: "SpiceApplication",
             root: globalThis.document ?? null,
             autoMount: true,
+            enableSocket:true,
             ...options,
         };
 

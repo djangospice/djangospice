@@ -1,9 +1,3 @@
-/**
- * Djangospice Core Services
- */
+export {Job} from "./Job.js";
 
-export {SocketService} from "./SocketService.js";
-
-export {JobService} from "./JobService.js";
-
-export {NotificationService} from "./NotificationService.js";
+export {Notification} from "./Notification.js";
