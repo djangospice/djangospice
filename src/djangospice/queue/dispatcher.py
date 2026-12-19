@@ -1,4 +1,6 @@
 
+import uuid
+
 from django.db import transaction
 
 from djangospice.core.resolvers import get_instance_path
@@ -24,7 +26,7 @@ class JobDispatcher:
 
         options = options or DispatchOptions()
 
-        job_id = str(job.id)
+        job_id = str(job.id) or  str(uuid.uuid4())
         job_path = get_instance_path(job)
         payload = job.to_dict()
 
