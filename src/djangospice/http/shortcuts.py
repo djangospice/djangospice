@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 from typing import Any
-from django.http import JsonResponse
+from django.http import HttpRequest, JsonResponse
 from djangospice.http.headers import HTMXHeaders
 
 from .response import Response
+
 
 
 def response(
@@ -51,3 +52,16 @@ def navigate_to(
         swap=swap,
         select=select
     )
+
+
+def back(request: HttpRequest, fallback: str | None = None):
+
+    if getattr(request, "htmx", False):
+        url = request.headers.get("HX-Current-URL")
+    else:
+        url = request.headers.get("Referer")
+
+    url = url or fallback or request.get_full_path()
+
+    return navigate_to(url)
+
