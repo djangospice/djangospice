@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 from functools import cached_property
 
-from djangospice.core.collection import ObjectCollection
+from djangospice.core.collection import Collection
 from djangospice.core.serializable import Serializable
 
 from .conf import ActionStyle, ACTION_STYLES
@@ -94,7 +94,7 @@ class GetAction(Action):
     )
 
 
-class Actions(ObjectCollection[Action]):
+class Actions(Collection[Action]):
     """
     Immutable collection of widget actions.
 
