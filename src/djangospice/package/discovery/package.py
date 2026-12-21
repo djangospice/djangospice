@@ -29,6 +29,12 @@ class DiscoveredPackage:
         return self.config.label
 
     @property
+    def config_path(self) -> str:
+        """Return the fully qualified AppConfig class path."""
+        cls = self.config.__class__
+        return f"{cls.__module__}.{cls.__qualname__}"
+
+    @property
     def is_djangospice(self) -> bool:
         return isinstance(self.config, DjangospiceAppConfig)
 
@@ -398,8 +404,24 @@ class PackageDiscovery:
         return self._discovered
 
     def build(self) -> list[str]:
-        """Return entry strings for all valid, sorted discovered applications."""
-        return [app.entry for app in self.discover()]
+        """
+        Return fully qualified Django AppConfig class paths.
+
+        Applications are returned in dependency-resolved order.
+        """
+        return [
+            app.config_path
+            for app in self.discover()
+            if app.enabled
+        ]
+
+    def build_names(self) -> list[str]:
+        """Return Django application names."""
+        return [
+            app.name
+            for app in self.discover()
+            if app.enabled
+        ]
 
     @property
     def applications(self) -> tuple[DiscoveredPackage, ...]:
