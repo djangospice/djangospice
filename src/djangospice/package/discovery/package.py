@@ -252,19 +252,37 @@ class PackageDiscovery:
 
         return discovered
 
+
     def discover_extensions(self) -> list[DiscoveredPackage]:
         """Discover external extensions packaged via Python entry points."""
-        discovered = []
-        try:
-            eps = entry_points()
-            group_eps = eps.select(group=self.ENTRY_POINT_GROUP) if hasattr(eps, "select") else eps.get(self.ENTRY_POINT_GROUP, [])
-        except Exception:
-            return discovered
 
-        for ep in group_eps:
+        discovered = []
+
+        eps = entry_points(group=self.ENTRY_POINT_GROUP)
+
+        for ep in eps:
             try:
-                entry = ep.value
-                config = self._resolve(entry)
+                config_class = ep.load()
+
+                if (
+                    not isinstance(config_class, type)
+                    or not issubclass(config_class, DjangoAppConfig)
+                ):
+                    raise ImproperlyConfigured(
+                        f"Entry point '{ep.name}' must reference "
+                        "a Django AppConfig subclass."
+                    )
+
+                app_name = config_class.name
+                app_module = import_module(app_name)
+
+                config = config_class(app_name, app_module)
+
+                entry = (
+                    f"{config_class.__module__}."
+                    f"{config_class.__qualname__}"
+                )
+
                 discovered.append(
                     DiscoveredPackage(
                         entry=entry,
@@ -272,9 +290,11 @@ class PackageDiscovery:
                         source="extension",
                     )
                 )
+
             except Exception as exc:
                 raise ImproperlyConfigured(
-                    f"Failed to load entry point extension '{ep.name}': {exc}"
+                    f"Failed to load entry point extension "
+                    f"'{ep.name}' ({ep.value}): {exc}"
                 ) from exc
 
         return discovered
