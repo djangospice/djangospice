@@ -1,13 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Sequence
-from typing import Generic, TypeVar
-
-from .object import Object
-
+from collections.abc import Callable, Iterable, Iterator
+from typing import Generic, TypeVar, overload
 
 T = TypeVar("T")
-V = TypeVar("V", bound=Object)
 
 
 def normalize(items: T | Iterable[T]) -> list[T]:
@@ -17,12 +13,24 @@ def normalize(items: T | Iterable[T]) -> list[T]:
     return [items]
 
 
-class BaseCollection(Generic[T]):
+class Collection(Generic[T]):
     """
-    Common collection behavior.
+    Generic mutable collection.
     """
 
-    _items: Sequence[T]
+    def __init__(
+        self,
+        items: T | Iterable[T] | None = None,
+        *args: T,
+    ) -> None:
+        self._items: list[T] = []
+
+        if items is not None:
+            self._items.extend(normalize(items))
+
+        self._items.extend(args)
+
+    # Access
 
     def first(self) -> T | None:
         return self._items[0] if self._items else None
@@ -30,11 +38,16 @@ class BaseCollection(Generic[T]):
     def last(self) -> T | None:
         return self._items[-1] if self._items else None
 
-    def is_empty(self) -> bool:
-        return not self._items
-
     def index(self, item: T) -> int:
         return self._items.index(item)
+
+    def __getitem__(self, index):
+        return self._items[index]
+
+    # Queries
+
+    def is_empty(self) -> bool:
+        return not self._items
 
     def contains(self, item: T) -> bool:
         return item in self
@@ -51,11 +64,9 @@ class BaseCollection(Generic[T]):
     def filter(
         self,
         predicate: Callable[[T], bool],
-    ) -> BaseCollection[T]:
+    ) -> Collection[T]:
         return type(self)(
-            item
-            for item in self
-            if predicate(item)
+            item for item in self if predicate(item)
         )
 
     def find(
@@ -90,41 +101,7 @@ class BaseCollection(Generic[T]):
             else sum(predicate(item) for item in self)
         )
 
-    def __len__(self) -> int:
-        return len(self._items)
-
-    def __iter__(self) -> Iterator[T]:
-        return iter(self._items)
-
-    def __getitem__(self, index):
-        return self._items[index]
-
-    def __contains__(self, item: T) -> bool:
-        return item in self._items
-
-    def __bool__(self) -> bool:
-        return bool(self._items)
-
-    def __repr__(self) -> str:
-        return f"{type(self).__name__}({len(self)} items)"
-
-
-class Collection(BaseCollection[T]):
-    """
-    Generic mutable collection.
-    """
-
-    def __init__(
-        self,
-        items: T | Iterable[T] | None = None,
-        *args: T,
-    ) -> None:
-        self._items = []
-
-        if items is not None:
-            self._items.extend(normalize(items))
-
-        self._items.extend(args)
+    # Mutations
 
     def add(self, item: T) -> None:
         self._items.append(item)
@@ -144,20 +121,24 @@ class Collection(BaseCollection[T]):
     def sort(
         self,
         *,
-        key=None,
+        key: Callable[[T], object] | None = None,
         reverse: bool = False,
     ) -> None:
         self._items.sort(key=key, reverse=reverse)
 
+    # Protocols
 
-class ObjectCollection(Collection[V]):
-    """
-    Collection of value objects.
-    """
+    def __len__(self) -> int:
+        return len(self._items)
 
-    @classmethod
-    def from_iterable(
-        cls,
-        items: Iterable[V],
-    ) -> ObjectCollection[V]:
-        return cls(items)
+    def __iter__(self) -> Iterator[T]:
+        return iter(self._items)
+
+    def __contains__(self, item: T) -> bool:
+        return item in self._items
+
+    def __bool__(self) -> bool:
+        return bool(self._items)
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({len(self)} items)"
