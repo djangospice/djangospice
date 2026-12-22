@@ -11,6 +11,7 @@ from django.templatetags.static import static
 from .helpers import get_valid_url
 from .dependency import Dependency
 from .module import Module
+from .registry import Middleware
 from .permission import Permission
 
 
@@ -228,6 +229,11 @@ class AppConfig(DjangoAppConfig):
     def load_module(self, module):
         Module.discover(module)
 
+    def middleware(self, middleware):
+        Middleware.configure(middleware)
+    
+
+
     @property
     def pascal_label(self):
         if self.app_url is not None:
@@ -253,38 +259,6 @@ class AppConfig(DjangoAppConfig):
             *default,
             *self.app_permissions,
         ]
-
-    @staticmethod
-    def middleware(middleware):
-        """
-        Register one or multiple middleware classes
-        in Django's MIDDLEWARE setting.
-        """
-
-        from django.conf import settings
-
-        if isinstance(middleware, str):
-            middleware = [middleware]
-
-        if not isinstance(middleware, (list, tuple)):
-            raise TypeError(
-                "Middleware must be a string, list or tuple."
-            )
-
-        existing = list(settings.MIDDLEWARE)
-
-        for item in middleware:
-
-            if not isinstance(item, str):
-                raise TypeError(
-                    "Middleware entries must be dotted import paths."
-                )
-
-            if item not in existing:
-                existing.append(item)
-
-        settings.MIDDLEWARE = tuple(existing)
-    
 
     def to_dict(self) -> dict:
         """Return application metadata as a dictionary."""
