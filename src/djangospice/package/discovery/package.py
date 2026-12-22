@@ -29,6 +29,12 @@ class DiscoveredPackage:
         return self.config.label
 
     @property
+    def config_path(self) -> str:
+        """Return the fully qualified AppConfig class path."""
+        cls = self.config.__class__
+        return f"{cls.__module__}.{cls.__qualname__}"
+
+    @property
     def is_djangospice(self) -> bool:
         return isinstance(self.config, DjangospiceAppConfig)
 
@@ -246,19 +252,37 @@ class PackageDiscovery:
 
         return discovered
 
+
     def discover_extensions(self) -> list[DiscoveredPackage]:
         """Discover external extensions packaged via Python entry points."""
-        discovered = []
-        try:
-            eps = entry_points()
-            group_eps = eps.select(group=self.ENTRY_POINT_GROUP) if hasattr(eps, "select") else eps.get(self.ENTRY_POINT_GROUP, [])
-        except Exception:
-            return discovered
 
-        for ep in group_eps:
+        discovered = []
+
+        eps = entry_points(group=self.ENTRY_POINT_GROUP)
+
+        for ep in eps:
             try:
-                entry = ep.value
-                config = self._resolve(entry)
+                config_class = ep.load()
+
+                if (
+                    not isinstance(config_class, type)
+                    or not issubclass(config_class, DjangoAppConfig)
+                ):
+                    raise ImproperlyConfigured(
+                        f"Entry point '{ep.name}' must reference "
+                        "a Django AppConfig subclass."
+                    )
+
+                app_name = config_class.name
+                app_module = import_module(app_name)
+
+                config = config_class(app_name, app_module)
+
+                entry = (
+                    f"{config_class.__module__}."
+                    f"{config_class.__qualname__}"
+                )
+
                 discovered.append(
                     DiscoveredPackage(
                         entry=entry,
@@ -266,9 +290,11 @@ class PackageDiscovery:
                         source="extension",
                     )
                 )
+
             except Exception as exc:
                 raise ImproperlyConfigured(
-                    f"Failed to load entry point extension '{ep.name}': {exc}"
+                    f"Failed to load entry point extension "
+                    f"'{ep.name}' ({ep.value}): {exc}"
                 ) from exc
 
         return discovered
@@ -398,8 +424,24 @@ class PackageDiscovery:
         return self._discovered
 
     def build(self) -> list[str]:
-        """Return entry strings for all valid, sorted discovered applications."""
-        return [app.entry for app in self.discover()]
+        """
+        Return fully qualified Django AppConfig class paths.
+
+        Applications are returned in dependency-resolved order.
+        """
+        return [
+            app.config_path
+            for app in self.discover()
+            if app.enabled
+        ]
+
+    def build_names(self) -> list[str]:
+        """Return Django application names."""
+        return [
+            app.name
+            for app in self.discover()
+            if app.enabled
+        ]
 
     @property
     def applications(self) -> tuple[DiscoveredPackage, ...]:

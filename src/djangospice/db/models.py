@@ -15,6 +15,7 @@ from djangospice.core.datatypes import DataType
 from djangospice.db.queryset import Manager, QuerySet
 from djangospice.sequence.mixins import SequenceMixin
 from .mixins import SerializesModels
+from .metaclass import PermissionMetaclass
 
 
 
@@ -259,42 +260,6 @@ class Versionable(models.Model):
         self.full_clean()  # Calls the clean() method
 
         super().save(*args, **kwargs)
-
-
-class PermissionMetaclass(models.base.ModelBase):
-    DEFAULT_ACTIONS = ["view", "add", "change", "delete"]
-
-    def __new__(cls, name, bases, attrs):
-        meta = attrs.get("Meta", None)
-
-        # Collect permissions safely
-        generated_permissions = []
-
-        # -------------------------------------------------
-        # 1 Only add custom permissions (NOT CRUD)
-        # -------------------------------------------------
-        perms_class = attrs.get("Permissions", None)
-
-        if perms_class:
-            for attr_name, value in perms_class.__dict__.items():
-                if not attr_name.startswith("_"):
-                    codename = f"{value}_{name.lower()}"
-                    label = f"Can {value} {name.lower()}s"
-                    generated_permissions.append((codename, label))
-
-        # -------------------------------------------------
-        # 2 Inject into Meta without overriding existing
-        # -------------------------------------------------
-        if generated_permissions:
-            if meta:
-                existing = getattr(meta, "permissions", [])
-                meta.permissions = list(existing) + generated_permissions
-            else:
-                class Meta:
-                    permissions = generated_permissions
-                attrs["Meta"] = Meta
-
-        return super().__new__(cls, name, bases, attrs)
 
 
 class ActiveRecord(models.Model):
@@ -602,11 +567,11 @@ class Model(BaseModel):
 
 class Config(UUIDModel):
    
-    name = models.CharField(max_length=255, unique=True, help_text="Configuration item name, must be unique")
+    name = models.CharField(max_length=255, help_text="Configuration item name, must be unique")
     label = models.CharField(max_length=255, blank=True, null=True,help_text="Optional display label for this setting")
-    value = models.CharField(max_length=255, blank=True, null=True, help_text="Current configuration value, modifiable by the user")
+    value = models.TextField(blank=True, null=True, help_text="Current configuration value, modifiable by the user")
     type = models.CharField(max_length=50, choices=DataType.choices, help_text="Data type acceptable for this configuration item")
-    default = models.CharField(max_length=255, blank=True, null=True, help_text="Default value if configuration value is empty or nullable")
+    default = models.TextField(blank=True, null=True, help_text="Default value if configuration value is empty or nullable")
     options = models.JSONField(default=dict, null=True, blank=True, help_text="Acceptable values for the configuration item (as a dictionary)")
     group = models.CharField(max_length=255, blank=True, null=True, help_text="Group name to organize related settings")
 

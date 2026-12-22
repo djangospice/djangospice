@@ -281,6 +281,14 @@ class Response(HttpResponse):
 
         return self
 
+    def with_template(self, template):
+        self.template = template
+        return self
+
+    def with_context(self,  context: Mapping[str, Any]):
+        self.context = context
+        return self
+
     # ------------------------------------------------------------------
     # HTMX Navigation
     # ------------------------------------------------------------------

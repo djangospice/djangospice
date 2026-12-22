@@ -8,9 +8,10 @@ from typing import ClassVar
 from django.apps import AppConfig as DjangoAppConfig
 from django.templatetags.static import static
 
-from djangospice.utils import get_valid_url
+from .helpers import get_valid_url
 from .dependency import Dependency
 from .module import Module
+from .registry import Middleware
 from .permission import Permission
 
 
@@ -124,16 +125,26 @@ class AppConfig(DjangoAppConfig):
 
     @classmethod
     def _configure_app_url(cls) -> None:
-        """Automatically determine the application's URL."""
+        """
+        Automatically configure the application's URL prefix.
+
+        URL conventions:
+            - No leading slash.
+            - Always ends with a trailing slash.
+            - Uses hyphens instead of underscores.
+            - Explicit app_url takes precedence over namespace.
+        """
+
         url = cls.__dict__.get("app_url")
 
-        if url:
-            cls.app_url = cls._get_valid_url(url)
+        if not url:
+            url = cls.namespace
+
+        if not url:
+            cls.app_url = ""
             return
 
-        if cls.namespace:
-            url_namespace = cls.namespace.replace("_", "-")
-            cls.app_url = cls._get_valid_url(f"/{url_namespace}")
+        cls.app_url = get_valid_url(url)
 
 
     @classmethod
@@ -207,11 +218,6 @@ class AppConfig(DjangoAppConfig):
         return static(cls.app_icon or cls._get_icon_path("icon.png"))
 
     @staticmethod
-    def _get_valid_url(url: str) -> str | None:
-        """Validate and return a properly formatted URL."""
-        return get_valid_url(url) if url else None
-
-    @staticmethod
     def _humanize(value: str) -> str:
         """Convert an identifier into a human-readable name."""
         return value.replace("_", " ").replace("-", " ").title()
@@ -222,6 +228,24 @@ class AppConfig(DjangoAppConfig):
 
     def load_module(self, module):
         Module.discover(module)
+
+    def middleware(self, middleware):
+        Middleware.configure(middleware)
+    
+
+
+    @property
+    def pascal_label(self):
+        if self.app_url is not None:
+            return self.app_url
+        return self.label.replace('_', '-')        
+
+    @property
+    def url_prefix(self):
+        if self.prefix_urls:
+            return get_valid_url(f"{self.pascal_label}")
+        else:
+            return ""
 
     def get_permissions(self) -> list[Permission]:
         default =  [
@@ -235,7 +259,6 @@ class AppConfig(DjangoAppConfig):
             *default,
             *self.app_permissions,
         ]
-
 
     def to_dict(self) -> dict:
         """Return application metadata as a dictionary."""
