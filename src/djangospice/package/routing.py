@@ -105,21 +105,13 @@ class Routing:
             if not patterns:
                 continue
 
-            prefix_url = getattr(config, "prefix_urls", True)
             namespace_url = getattr(config, "namespace_urls", True)
-
-            prefix = (
-                f"{config.label.replace('_', '-')}/"
-                if prefix_url
-                else ""
-            )
+            
+            prefix = getattr(config, "url_prefix", "")
 
             if namespace_url:
                 urlpatterns.append(
-                    path(
-                        prefix,
-                        include((patterns, config.label)),
-                    )
+                    path(prefix, include((patterns, config.label)) )
                 )
             else:
                 urlpatterns.append(
