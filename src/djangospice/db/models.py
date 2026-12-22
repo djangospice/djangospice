@@ -567,11 +567,11 @@ class Model(BaseModel):
 
 class Config(UUIDModel):
    
-    name = models.CharField(max_length=255, unique=True, help_text="Configuration item name, must be unique")
+    name = models.CharField(max_length=255, help_text="Configuration item name, must be unique")
     label = models.CharField(max_length=255, blank=True, null=True,help_text="Optional display label for this setting")
-    value = models.CharField(max_length=255, blank=True, null=True, help_text="Current configuration value, modifiable by the user")
+    value = models.TextField(blank=True, null=True, help_text="Current configuration value, modifiable by the user")
     type = models.CharField(max_length=50, choices=DataType.choices, help_text="Data type acceptable for this configuration item")
-    default = models.CharField(max_length=255, blank=True, null=True, help_text="Default value if configuration value is empty or nullable")
+    default = models.TextField(blank=True, null=True, help_text="Default value if configuration value is empty or nullable")
     options = models.JSONField(default=dict, null=True, blank=True, help_text="Acceptable values for the configuration item (as a dictionary)")
     group = models.CharField(max_length=255, blank=True, null=True, help_text="Group name to organize related settings")
 
