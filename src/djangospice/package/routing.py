@@ -7,7 +7,7 @@ from typing import Iterable
 from django.apps import AppConfig, apps
 from django.urls import URLPattern, URLResolver, include, path
 
-from .helpers import is_djangospice_app
+from .helpers import is_djangospice
 from .module import Module
 
 
@@ -82,7 +82,7 @@ class Routing:
             app_configs = apps.get_app_configs()
 
         for config in app_configs:
-            if not is_djangospice_app(config):
+            if not is_djangospice(config):
                 continue
 
             module_path = f"{config.name}.urls"
