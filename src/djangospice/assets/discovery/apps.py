@@ -5,7 +5,7 @@ from django.apps import apps
 from django.contrib.staticfiles import finders
 
 from djangospice.assets.conf import get_setting
-from djangospice.package.helpers import is_djangospice_app
+from djangospice.package.helpers import is_djangospice
 
 
 ASSET_TYPES = {
@@ -49,7 +49,7 @@ def discover_assets():
     result = []
 
     for app_config in apps.get_app_configs():
-        if not is_djangospice_app(app_config):
+        if not is_djangospice(app_config):
             continue
 
         label = app_config.label
@@ -157,7 +157,7 @@ def discover_entrypoints(
 
         if (
             not include_non_djangospice
-            and not is_djangospice_app(app_config)
+            and not is_djangospice(app_config)
         ):
             continue
 
@@ -191,7 +191,7 @@ def watch_roots():
 
     # Also watch public app module entry points.
     for app_config in apps.get_app_configs():
-        if not is_djangospice_app(app_config):
+        if not is_djangospice(app_config):
             continue
 
         source = discover_app_asset(app_config)
