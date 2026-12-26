@@ -4,14 +4,11 @@ import asyncio
 from django.apps import apps
 from django.core.management.base import BaseCommand, CommandError
 
+from djangospice.assets.exceptions import AssetBuildError
 from djangospice.assets.compiler.builder import build, clean
 from djangospice.assets.compiler.watcher import run_watcher
-from djangospice.assets.discovery.apps import (
-    discover_assets,
-    discover_app_asset,
-)
-from djangospice.assets.exceptions import AssetBuildError
-from djangospice.package.helpers import is_djangospice_app
+from djangospice.assets.discovery.apps import discover_assets, discover_app_asset
+from djangospice.package.helpers import is_djangospice
 
 
 class Command(BaseCommand):
@@ -95,7 +92,7 @@ class Command(BaseCommand):
             apps.get_app_configs(),
             key=lambda config: config.label,
         ):
-            if not is_djangospice_app(app_config):
+            if not is_djangospice(app_config):
                 continue
 
             label = app_config.label
