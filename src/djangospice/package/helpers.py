@@ -1,8 +1,8 @@
-def is_djangospice_app(config) -> bool:
+def is_djangospice(config) -> bool:
     """
     Identify Djangospice applications and extensions.
     """
-    return getattr(config, "djangospice_app", False) is True
+    return getattr(config, "__djangospice__", False) is True
 
 
 def get_valid_url(url: str) -> str:
