@@ -20,9 +20,12 @@ logger = getLogger(__name__)
 
 class AppConfig(DjangoAppConfig):
     """Base configuration for Djangospice applications."""
+    __djangospice__ = True
+
     default = False
     register_app = False
-    djangospice_app = True
+    discover_sources = False
+    
     prefix_urls = True
     namespace_urls = True
 
