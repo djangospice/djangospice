@@ -107,7 +107,7 @@ class Routing:
 
             namespace_url = getattr(config, "namespace_urls", True)
             
-            prefix = getattr(config, "url_prefix", "")
+            prefix = getattr(config, "route_prefix", "")
 
             if namespace_url:
                 urlpatterns.append(
