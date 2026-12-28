@@ -20,24 +20,20 @@ Djangospice brings many of these capabilities together into an integrated applic
 
 Djangospice introduces a collection of capabilities, including:
 
-- **Widgets** – Reusable application widgets.
-- **Responses** – Consistent response handling.
-- **Jobs** – Background job processing.
+- **API** – Fluent API development capabilities.
+- **Assets** – Frontend asset management.
+- **CLI** – Framework command-line tools.
 - **Events** – Event-driven application architecture.
-- **Sockets** – Real-time application communication.
+- **Imports and Exports** – Data exchange functionality.
+- **Live Components** – Live components for reactive applications.
+- **Models** – Extended model capabilities.
 - **Notifications** – Application notification capabilities.
 - **Plugins** – Modular application extensions.
-- **Assets** – Frontend asset management.
-- **Tables** – Structured data presentation.
-- **Models** – Extended model capabilities.
-- **Imports and Exports** – Data exchange functionality.
-- **Lookup** – Reusable lookup functionality.
-- **Filters** – Structured data filtering.
-- **Forms** – Application form capabilities.
-- **CLI** – Framework command-line tools.
-- **API** – API development capabilities.
-- **Components** – Reusable application components.
+- **Queues** – Background job processing.
+- **Responses** – HTTP response integration with HTMX.
+- **Sockets** – Real-time application communication.
 - **SpiceJs** – JavaScript capabilities for interactive applications.
+- **Widgets** – Reusable, self-contained application widgets.
 
 Each capability builds upon Django and works alongside its existing functionality.
 
