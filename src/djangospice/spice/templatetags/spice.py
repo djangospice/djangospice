@@ -11,7 +11,7 @@ from django.utils.html import format_html, format_html_join
 from django.templatetags.static import static
 from djangospice.utils import safe_reverse
 from djangospice.assets.manager import AssetManager
-from djangospice.assets.utils import asset_url
+from djangospice.assets.helpers import asset_url
 from djangospice.assets.compiler.manifest import read_manifest
 from djangospice.assets.conf import get_build_root, get_setting
 

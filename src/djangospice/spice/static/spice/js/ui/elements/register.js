@@ -19,14 +19,7 @@ const ELEMENTS = Object.freeze({
 });
 
 
-/**
- * Register one custom element.
- *
- * @param {string} name
- * @param {CustomElementConstructor} ElementClass
- * @param {CustomElementRegistry} registry
- * @returns {CustomElementConstructor}
- */
+
 export function registerElement(name, ElementClass, registry = globalThis.customElements) {
     if (!registry) {
         throw new Error(
@@ -44,15 +37,6 @@ export function registerElement(name, ElementClass, registry = globalThis.custom
 }
 
 
-/**
- * Register all built-in Spice elements.
- *
- * @param {Object} options
- * @param {string[]} options.include
- * @param {string[]} options.exclude
- * @param {CustomElementRegistry} options.registry
- * @returns {Object}
- */
 export function registerElements(options = {}) {
     const {
         include = Object.keys(ELEMENTS),

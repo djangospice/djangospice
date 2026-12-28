@@ -2,12 +2,10 @@
 from __future__ import annotations
 
 from importlib import import_module
-from typing import Iterable
 
-from django.apps import AppConfig, apps
 from django.urls import URLPattern, URLResolver, include, path
 
-from .helpers import is_djangospice_app
+from .helpers import get_app_configs
 from .module import Module
 
 
@@ -67,7 +65,7 @@ class Routing:
             raise
 
     @classmethod
-    def build_urlpatterns(cls, app_configs: Iterable[AppConfig] | None = None, attribute: str = "urlpatterns") -> list[URLPatternType]:
+    def build_urlpatterns(cls, attribute: str = "urlpatterns") -> list[URLPatternType]:
         """
         Automatically build URL patterns from installed
         Djangospice applications and extensions.
@@ -78,12 +76,8 @@ class Routing:
         """
         urlpatterns: list[URLPatternType] = []
 
-        if app_configs is None:
-            app_configs = apps.get_app_configs()
-
-        for config in app_configs:
-            if not is_djangospice_app(config):
-                continue
+       
+        for config in get_app_configs():
 
             module_path = f"{config.name}.urls"
             module = cls.import_optional(module_path)
@@ -107,7 +101,7 @@ class Routing:
 
             namespace_url = getattr(config, "namespace_urls", True)
             
-            prefix = getattr(config, "url_prefix", "")
+            prefix = getattr(config, "route_prefix", "")
 
             if namespace_url:
                 urlpatterns.append(

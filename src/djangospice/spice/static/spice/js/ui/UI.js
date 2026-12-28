@@ -6,8 +6,6 @@ import { Tabs } from "./components/Tabs.js";
 import { Collapse } from "./components/Collapse.js";
 import { Tooltip } from "./components/Tooltip.js";
 import { Toast } from "./components/Toast.js";
-import { Table } from "./components/Table.js";
-import { Lookup } from "./components/Lookup.js";
 
 import { HTMX } from "./integration/HTMX.js";
 import { Router } from "./routing/Router.js";
@@ -36,8 +34,6 @@ export class UI {
         collapse: Collapse,
         tooltip: Tooltip,
         toast: Toast,
-        table: Table,
-        lookup: Lookup,
     });
 
     static SERVICES = Object.freeze({

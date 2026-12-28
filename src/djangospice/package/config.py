@@ -20,9 +20,12 @@ logger = getLogger(__name__)
 
 class AppConfig(DjangoAppConfig):
     """Base configuration for Djangospice applications."""
+    __djangospice__ = True
+
     default = False
     register_app = False
-    djangospice_app = True
+    discover_sources = False
+    
     prefix_urls = True
     namespace_urls = True
 
@@ -35,10 +38,12 @@ class AppConfig(DjangoAppConfig):
     app_author: ClassVar[str] = ""
     app_icon: ClassVar[str | None] = None
     app_url: ClassVar[str | None] = None
+   
     app_homepage: ClassVar[str | None] = None
     app_dependencies: ClassVar[tuple[Dependency, ...]] = ()
     app_permissions: ClassVar[tuple[Permission, ...]] = ()
 
+    url_prefix: ClassVar[str | None] = None
     namespace: ClassVar[str | None] = None
 
     def __init_subclass__(cls, **kwargs):
@@ -231,8 +236,6 @@ class AppConfig(DjangoAppConfig):
 
     def middleware(self, middleware):
         Middleware.configure(middleware)
-    
-
 
     @property
     def pascal_label(self):
@@ -241,9 +244,12 @@ class AppConfig(DjangoAppConfig):
         return self.label.replace('_', '-')        
 
     @property
-    def url_prefix(self):
+    def route_prefix(self):
         if self.prefix_urls:
-            return get_valid_url(f"{self.pascal_label}")
+            if self.url_prefix:
+                return self.url_prefix
+            else:
+                return get_valid_url(f"{self.pascal_label}")
         else:
             return ""
 

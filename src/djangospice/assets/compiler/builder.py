@@ -15,7 +15,7 @@ from djangospice.assets.discovery.apps import (
     discover_app_asset,
 )
 from djangospice.assets.exceptions import AssetBuildError
-from djangospice.package.helpers import is_djangospice_app
+from djangospice.package.helpers import get_app_configs
 
 
 def _sha256(path):
@@ -121,10 +121,8 @@ def _discover_app_sources():
 
     discovered = []
 
-    for app_config in apps.get_app_configs():
-        if not is_djangospice_app(app_config):
-            continue
-
+    for app_config in get_app_configs():
+    
         source = discover_app_asset(app_config)
 
         if source:

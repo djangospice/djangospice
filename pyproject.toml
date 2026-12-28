@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "djangospice"
-version = "0.1.7"
+version = "0.2.0"
 description = "Application Runtime Framework for building Django apps."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -48,8 +48,6 @@ dependencies = [
     # API & Data Management
     "djangorestframework>=3.18",
     "django-allauth>=65.19.4",
-    "django-filter>=26.1",
-    "django-tables2>=2.7",
     "django-model-utils>=5.0",
 
     # Security

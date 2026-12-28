@@ -27,7 +27,7 @@ class AssetManager:
         return [
             config
             for config in apps.get_app_configs()
-            if getattr(config, "djangospice_app", False) is True
+            if getattr(config, "__djangospice__", False) is True
         ]
 
     @staticmethod
