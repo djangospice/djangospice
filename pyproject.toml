@@ -48,8 +48,6 @@ dependencies = [
     # API & Data Management
     "djangorestframework>=3.18",
     "django-allauth>=65.19.4",
-    "django-filter>=26.1",
-    "django-tables2>=2.7",
     "django-model-utils>=5.0",
 
     # Security
