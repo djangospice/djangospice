@@ -1,10 +1,9 @@
 
 from pathlib import Path
 
-from django.apps import apps
 from django.conf import settings
 
-from djangospice.package.helpers import is_djangospice
+from djangospice.package.helpers import get_app_configs
 
 
 GENERATED_DIR = Path(settings.BASE_DIR) / "static" / "css"
@@ -18,10 +17,7 @@ def discover_tailwind_sources():
 
     sources = set()
 
-    for app_config in apps.get_app_configs():
-
-        if not is_djangospice(app_config):
-            continue
+    for app_config in get_app_configs():
 
         if not getattr(app_config, "discover_sources", False):
             continue

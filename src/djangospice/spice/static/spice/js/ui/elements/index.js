@@ -7,4 +7,8 @@ export { SpiceButton } from "./SpiceButton.js";
 export { SpiceLoading } from "./SpiceLoading.js";
 export { SpiceToast } from "./SpiceToast.js";
 
-export {registerElement,registerElements,getElementDefinitions} from "./register.js";
+export {
+    registerElement,
+    registerElements,
+    getElementDefinitions
+} from "./register.js";

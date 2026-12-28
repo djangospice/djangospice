@@ -5,7 +5,7 @@ import pkgutil
 from django.apps import apps
 from django.template.backends.django import DjangoTemplates
 from django.template.library import import_library
-from .helpers import is_djangospice
+from .helpers import get_app_configs
 
 
 def discover_template_libraries():
@@ -19,9 +19,7 @@ def discover_template_libraries():
                 widgets.py
                 components.py
     """
-    for app_config in apps.get_app_configs():
-        if not is_djangospice(app_config):
-            continue
+    for app_config in get_app_configs():
 
         package_name = f"{app_config.name}.templatetags"
 
@@ -58,9 +56,7 @@ def discover_context_processors():
 
     Alternatively, define __all__ to explicitly select functions.
     """
-    for app_config in apps.get_app_configs():
-        if not is_djangospice(app_config):
-            continue
+    for app_config in get_app_configs():
 
         module_name = f"{app_config.name}.context_processors"
 

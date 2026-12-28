@@ -17,3 +17,4 @@ def asset_url(filename):
     relative = PurePosixPath(get_setting("OUTPUT_DIR") ) / filename
 
     return urljoin(prefix, str(relative))
+
