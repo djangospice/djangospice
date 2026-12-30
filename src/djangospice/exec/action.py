@@ -4,79 +4,107 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Literal
 from functools import cached_property
-
+from django.utils.safestring import SafeString
 from djangospice.core.collection import Collection
 from djangospice.core.serializable import Serializable
+from djangospice.html.attributes import HTMXAttributes
+from djangospice.html.renderer import AttributeRenderer
 
 from .conf import ActionStyle, ACTION_STYLES
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, init=False)
 class Action(Serializable):
     """Serializable representation of an executable action."""
 
     name: str
-    url: str
+    url: str | None
 
     # Presentation
-    label: str | None = None
-    icon: str | None = None
-    style: ActionStyle = "primary"
+    label: str | None
+    icon: str | None
+    style: ActionStyle
 
     # Classification
-    group: str | None = None
+    group: str | None
 
     # Behavior
-    method: Literal["get", "post"] = "get"
-    confirm: str | None = None
-    is_link: bool = False
-    open_tab: bool = False
+    method: Literal["get", "post"]
 
     # Ordering and visibility
-    order: int = 1
-    visible: bool = True
-    perms: tuple[str, ...] = ()
+    order: int
+    visible: bool
+    perms: tuple[str, ...]
 
     # Semantic styling
-    is_danger: bool = False
-    is_primary: bool = False
+    is_danger: bool
+    is_primary: bool
 
     # Runtime state
-    status: str = "pending"
+    status: str
 
-    # Additional attributes
-    attributes: dict[str, Any] = field(default_factory=dict)
+    # Additional attribute configuration
+    extra_attrs: dict[str, Any]
 
-    def __post_init__(self) -> None:
-        method = self.method.lower()
+    def __init__(
+        self,
+        name: str,
+        url: str | None = None,
+        label: str | None = None,
+        icon: str | None = None,
+        style: ActionStyle = "primary",
+        group: str | None = None,
+        method: Literal["get", "post"] = "get",
+        order: int = 1,
+        visible: bool = True,
+        perms: tuple[str, ...] = (),
+        is_danger: bool = False,
+        is_primary: bool = False,
+        status: str = "pending",
+        **extra_attrs: Any,
+    ) -> None:
+        method = method.lower()
 
         if method not in {"get", "post"}:
-            raise ValueError(
-                f"Unsupported action method: {method}"
-            )
+            raise ValueError(f"Unsupported action method: {method}")
 
-        if self.style not in ACTION_STYLES:
-            raise ValueError(
-                f"Invalid action style: {self.style}"
-            )
+        if style not in ACTION_STYLES:
+            raise ValueError(f"Invalid action style: {style}")
 
-        object.__setattr__(self, "method", method)
-        object.__setattr__(self, "perms", tuple(self.perms))
-        object.__setattr__(
-            self,
-            "attributes",
-            deepcopy(self.attributes),
-        )
+        if label is None:
+            label = name.replace("_", " ").replace("-", " ").title()
 
-        if self.label is None:
-            label = (
-                self.name
-                .replace("_", " ")
-                .replace("-", " ")
-                .title()
-            )
-            object.__setattr__(self, "label", label)
+        values = {
+            "name": name,
+            "url": url,
+            "label": label,
+            "icon": icon,
+            "style": style,
+            "group": group,
+            "method": method,
+            "order": order,
+            "visible": visible,
+            "perms": tuple(perms),
+            "is_danger": is_danger,
+            "is_primary": is_primary,
+            "status": status,
+            "extra_attrs": deepcopy(extra_attrs),
+        }
 
+        for key, value in values.items():
+            object.__setattr__(self, key, value)
+
+    @property
+    def attributes(self) -> HTMXAttributes:
+        """Return the configured HTML and HTMX attributes."""
+        return HTMXAttributes().from_kwargs(**deepcopy(self.extra_attrs))
+
+    @property
+    def attrs(self) -> SafeString:
+        """Return rendered HTML attributes."""
+        return AttributeRenderer.render(self.attributes.to_dict())
+        
+   
 
 @dataclass(frozen=True, slots=True)
 class PostAction(Action):

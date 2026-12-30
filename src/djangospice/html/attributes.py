@@ -1,389 +1,336 @@
+
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
-from html import escape
-from typing import Any, ClassVar, Literal, Self
+from typing import Any, Self
 
 from djangospice.core.serializable import Serializable
 
-
-HTTPMethod = Literal["get", "post", "put", "patch", "delete"]
+from .composables.html import HTMLAttributes
+from .composables.events import HTMLEvents, HTMXEvents
+from .composables.requests import HTMXRequests
+from .composables.swapping import HTMXSwapping
+from .composables.triggers import HTMXTriggers
+from .composables.navigation import HTMXNavigation
+from .composables.requestconfig import HTMXRequestConfig
+from .composables.feedback import HTMXFeedback
+from .composables.extensions import HTMXExtensions
 
 
 @dataclass(slots=True)
 class HTMXAttributes(Serializable):
-    """
-    Represents HTMX attributes with a fluent builder interface.
+    """Composable facade for standard HTML and HTMX attributes."""
 
-    All attributes are private/protected and the builder API uses short,
-    concise action verbs.
-    """
+    html: HTMLAttributes = field(default_factory=HTMLAttributes)
+    events: HTMLEvents = field(default_factory=HTMLEvents)
+    hx_events: HTMXEvents = field(default_factory=HTMXEvents)
 
-    # ------------------------------------------------------------------
-    # Standard HTML Private State
-    # ------------------------------------------------------------------
+    requests: HTMXRequests = field(default_factory=HTMXRequests)
+    swapping: HTMXSwapping = field(default_factory=HTMXSwapping)
+    triggers: HTMXTriggers = field(default_factory=HTMXTriggers)
+    navigation: HTMXNavigation = field(default_factory=HTMXNavigation)
+    requestconfig: HTMXRequestConfig = field(default_factory=HTMXRequestConfig)
+    feedback: HTMXFeedback = field(default_factory=HTMXFeedback)
+    extensions: HTMXExtensions = field(default_factory=HTMXExtensions)
 
-    _id: str | None = None
-    _css_class: str = ""
-    _attrs: dict[str, Any] = field(default_factory=dict)
+    # --------------------------------------------------------------
+    # Standard HTML delegation
+    # --------------------------------------------------------------
 
-    # ------------------------------------------------------------------
-    # HTMX Request Private State
-    # ------------------------------------------------------------------
-
-    _request_attrs: dict[str, str] = field(default_factory=dict)
-
-    # ------------------------------------------------------------------
-    # Swapping Private State
-    # ------------------------------------------------------------------
-
-    _target: str | None = None
-    _swap: str | None = None
-    _swap_oob: str | None = None
-    _select: str | None = None
-    _select_oob: str | None = None
-
-    # ------------------------------------------------------------------
-    # Triggers & Execution Private State
-    # ------------------------------------------------------------------
-
-    _trigger: str | None = None
-    _sync: str | None = None
-    _disable: bool | None = None
-    _disinherit: str | None = None
-
-    # ------------------------------------------------------------------
-    # Navigation & History Private State
-    # ------------------------------------------------------------------
-
-    _push_url: bool | str | None = None
-    _replace_url: bool | str | None = None
-    _boost: bool | None = None
-    _history: bool | None = None
-    _history_elt: bool | None = None
-
-    # ------------------------------------------------------------------
-    # Request Configuration Private State
-    # ------------------------------------------------------------------
-
-    _include: str | None = None
-    _params: str | None = None
-
-    _vals: dict[str, Any] | str = field(default_factory=dict)
-    _headers: dict[str, Any] | str = field(default_factory=dict)
-
-    _encoding: str | None = None
-    _ext: str | None = None
-
-    # ------------------------------------------------------------------
-    # UX & Feedback Private State
-    # ------------------------------------------------------------------
-
-    _indicator: str | None = None
-    _disabled_elt: str | None = None
-    _confirm: str | None = None
-    _prompt: str | None = None
-    _preserve: bool | None = None
-
-    # ------------------------------------------------------------------
-    # Events & WebSockets Private State
-    # ------------------------------------------------------------------
-
-    _on: dict[str, str] = field(default_factory=dict)
-
-    _ws: str | None = None
-    _sse: str | None = None
-
-    # ------------------------------------------------------------------
-    # Mapping
-    # ------------------------------------------------------------------
-
-    _ATTRIBUTE_MAP: ClassVar[dict[str, str]] = {
-        "_target": "hx-target",
-        "_swap": "hx-swap",
-        "_swap_oob": "hx-swap-oob",
-        "_select": "hx-select",
-        "_select_oob": "hx-select-oob",
-
-        "_trigger": "hx-trigger",
-        "_sync": "hx-sync",
-        "_disable": "hx-disable",
-        "_disinherit": "hx-disinherit",
-
-        "_push_url": "hx-push-url",
-        "_replace_url": "hx-replace-url",
-        "_boost": "hx-boost",
-        "_history": "hx-history",
-        "_history_elt": "hx-history-elt",
-
-        "_include": "hx-include",
-        "_params": "hx-params",
-        "_encoding": "hx-encoding",
-        "_ext": "hx-ext",
-
-        "_indicator": "hx-indicator",
-        "_disabled_elt": "hx-disabled-elt",
-        "_confirm": "hx-confirm",
-        "_prompt": "hx-prompt",
-        "_preserve": "hx-preserve",
-
-        "_ws": "hx-ws",
-        "_sse": "hx-sse",
-    }
-
-    # ------------------------------------------------------------------
-    # Fluent Request API
-    # ------------------------------------------------------------------
-
-    def request(self, method: HTTPMethod | str, url: str) -> Self:
-        """Set the HTMX request method and destination URL."""
-        method_lower = method.lower()
-
-        if method_lower not in {
-            "get",
-            "post",
-            "put",
-            "patch",
-            "delete",
-        }:
-            raise ValueError(
-                f"Unsupported HTMX request method: {method}"
-            )
-
-        self._request_attrs[f"hx-{method_lower}"] = url
+    def id(self, value: str | None) -> Self:
+        self.html.id(value)
         return self
-
-    def get(self, url: str) -> Self:
-        """Set an ``hx-get`` request."""
-        return self.request("get", url)
-
-    def post(self, url: str) -> Self:
-        """Set an ``hx-post`` request."""
-        return self.request("post", url)
-
-    def put(self, url: str) -> Self:
-        """Set an ``hx-put`` request."""
-        return self.request("put", url)
-
-    def patch(self, url: str) -> Self:
-        """Set an ``hx-patch`` request."""
-        return self.request("patch", url)
-
-    def delete(self, url: str) -> Self:
-        """Set an ``hx-delete`` request."""
-        return self.request("delete", url)
-
-    # ------------------------------------------------------------------
-    # Fluent HTMX API (Short Verbs)
-    # ------------------------------------------------------------------
-
-    def swap(self, strategy: str) -> Self:
-        """Set the ``hx-swap`` strategy."""
-        self._swap = strategy
-        return self
-
-    def target(self, selector: str) -> Self:
-        """Set the ``hx-target`` selector."""
-        self._target = selector
-        return self
-
-    def trigger(self, trigger: str) -> Self:
-        """Set the ``hx-trigger`` condition."""
-        self._trigger = trigger
-        return self
-
-    def include(self, selector: str) -> Self:
-        """Set the ``hx-include`` selector."""
-        self._include = selector
-        return self
-
-    def indicator(self, selector: str) -> Self:
-        """Set the ``hx-indicator`` selector."""
-        self._indicator = selector
-        return self
-
-    def confirm(self, message: str) -> Self:
-        """Set the ``hx-confirm`` message."""
-        self._confirm = message
-        return self
-
-    def push(self, url: bool | str = True) -> Self:
-        """Set the ``hx-push-url`` state."""
-        self._push_url = url
-        return self
-
-    def replace(self, url: bool | str = True) -> Self:
-        """Set the ``hx-replace-url`` state."""
-        self._replace_url = url
-        return self
-
-    # ------------------------------------------------------------------
-    # Values & Headers
-    # ------------------------------------------------------------------
-
-    def vals(self, raw_js_str: str | None = None, **kwargs: Any) -> Self:
-        """Add values to ``hx-vals``."""
-        if raw_js_str is not None:
-            self._vals = raw_js_str
-            return self
-
-        if not isinstance(self._vals, dict):
-            self._vals = {}
-
-        self._vals.update(kwargs)
-        return self
-
-    def headers(self, **kwargs: Any) -> Self:
-        """Add request headers to ``hx-headers``."""
-        if not isinstance(self._headers, dict):
-            self._headers = {}
-
-        self._headers.update(kwargs)
-        return self
-
-    # ------------------------------------------------------------------
-    # HTML Attributes
-    # ------------------------------------------------------------------
 
     def add(self, *classes: str) -> Self:
-        """Add CSS classes."""
-        if not classes:
-            return self
+        self.html.add(*classes)
+        return self
 
-        current_classes = self._css_class.split()
-        new_classes = [
-            c
-            for chunk in classes
-            for c in chunk.split()
-            if c
-        ]
-
-        seen: set[str] = set()
-
-        self._css_class = " ".join(
-            c
-            for c in current_classes + new_classes
-            if not (c in seen or seen.add(c))
-        )
-
+    def css_class(self, value: str) -> Self:
+        self.html.css_class(value)
         return self
 
     def attr(self, name: str, value: Any) -> Self:
-        """Set a custom HTML attribute."""
-        self._attrs[name] = value
+        self.html.attr(name, value)
         return self
 
-    def on(self, name: str, handler: str) -> Self:
-        """Bind an event handler to ``hx-on:*``."""
-        self._on[name] = handler
+    # --------------------------------------------------------------
+    # HTML events
+    # --------------------------------------------------------------
+
+    def event(self, name: str, handler: str) -> Self:
+        self.events.event(name, handler)
         return self
 
-    # ------------------------------------------------------------------
+    def onclick(self, handler: str) -> Self:
+        return self.event("onclick", handler)
+
+    def onsubmit(self, handler: str) -> Self:
+        return self.event("onsubmit", handler)
+
+    def onchange(self, handler: str) -> Self:
+        return self.event("onchange", handler)
+
+    def oninput(self, handler: str) -> Self:
+        return self.event("oninput", handler)
+
+    def onkeydown(self, handler: str) -> Self:
+        return self.event("onkeydown", handler)
+
+    def onkeyup(self, handler: str) -> Self:
+        return self.event("onkeyup", handler)
+
+    # --------------------------------------------------------------
+    # HTMX events
+    # --------------------------------------------------------------
+
+    def hx_on(self, name: str, handler: str) -> Self:
+        self.hx_events.on(name, handler)
+        return self
+
+    # --------------------------------------------------------------
+    # Request delegation
+    # --------------------------------------------------------------
+
+    def request(self, method: str, url: str) -> Self:
+        self.requests.request(method, url)
+        return self
+
+    def get(self, url: str) -> Self:
+        return self.request("get", url)
+
+    def post(self, url: str) -> Self:
+        return self.request("post", url)
+
+    def put(self, url: str) -> Self:
+        return self.request("put", url)
+
+    def patch(self, url: str) -> Self:
+        return self.request("patch", url)
+
+    def delete(self, url: str) -> Self:
+        return self.request("delete", url)
+
+    # --------------------------------------------------------------
+    # HTMX configuration delegation
+    # --------------------------------------------------------------
+
+    def target(self, value: str | None) -> Self:
+        self.swapping.target(value)
+        return self
+
+    def swap(self, value: str | None) -> Self:
+        self.swapping.swap(value)
+        return self
+
+    def swap_oob(self, value: str | None) -> Self:
+        self.swapping.swap_oob(value)
+        return self
+
+    def select(self, value: str | None) -> Self:
+        self.swapping.select(value)
+        return self
+
+    def select_oob(self, value: str | None) -> Self:
+        self.swapping.select_oob(value)
+        return self
+
+    def trigger(self, value: str | None) -> Self:
+        self.triggers.trigger(value)
+        return self
+
+    def sync(self, value: str | None) -> Self:
+        self.triggers.sync(value)
+        return self
+
+    def disable(self, value: bool | None = True) -> Self:
+        self.triggers.disable(value)
+        return self
+
+    def disinherit(self, value: str | None) -> Self:
+        self.triggers.disinherit(value)
+        return self
+
+    def push(self, value: bool | str | None = True) -> Self:
+        self.navigation.push(value)
+        return self
+
+    def replace(self, value: bool | str | None = True) -> Self:
+        self.navigation.replace(value)
+        return self
+
+    def boost(self, value: bool | None = True) -> Self:
+        self.navigation.boost(value)
+        return self
+
+    def history(self, value: bool | None = True) -> Self:
+        self.navigation.history(value)
+        return self
+
+    def history_elt(self, value: bool | None = True) -> Self:
+        self.navigation.history_elt(value)
+        return self
+
+    def include(self, value: str | None) -> Self:
+        self.requestconfig.include(value)
+        return self
+
+    def params(self, value: str | None) -> Self:
+        self.requestconfig.params(value)
+        return self
+
+    def vals(self, raw_js_str: str | None = None, **kwargs: Any) -> Self:
+        self.requestconfig.vals(raw_js_str, **kwargs)
+        return self
+
+    def headers(self, values: dict[str, Any] | str | None = None, **kwargs: Any) -> Self:
+        self.requestconfig.headers(values, **kwargs)
+        return self
+
+    def encoding(self, value: str | None) -> Self:
+        self.requestconfig.encoding(value)
+        return self
+
+    def ext(self, value: str | None) -> Self:
+        self.requestconfig.ext(value)
+        return self
+
+    def indicator(self, value: str | None) -> Self:
+        self.feedback.indicator(value)
+        return self
+
+    def disabled_elt(self, value: str | None) -> Self:
+        self.feedback.disabled_elt(value)
+        return self
+
+    def confirm(self, value: str | None) -> Self:
+        self.feedback.confirm(value)
+        return self
+
+    def prompt(self, value: str | None) -> Self:
+        self.feedback.prompt(value)
+        return self
+
+    def preserve(self, value: bool | None = True) -> Self:
+        self.feedback.preserve(value)
+        return self
+
+    def ws(self, value: str | None) -> Self:
+        self.extensions.ws(value)
+        return self
+
+    def sse(self, value: str | None) -> Self:
+        self.extensions.sse(value)
+        return self
+
+    # --------------------------------------------------------------
+    # Generic configuration
+    # --------------------------------------------------------------
+
+    def configure(self, **kwargs: Any) -> Self:
+        """Configure HTML and HTMX attributes through the facade."""
+        for name, value in kwargs.items():
+            if name == "css_class":
+                self.add(value)
+            elif name == "id":
+                self.id(value)
+            elif name in HTMLEvents.EVENTS or name.startswith("on"):
+                self.event(name, value)
+            elif name.startswith("hx_on_"):
+                self.hx_on(name[6:].replace("_", ":"), value)
+            elif name.startswith("hx_"):
+                self._configure_htmx(name[3:], value)
+            else:
+                self.attr(name.replace("_", "-"), value)
+
+        return self
+
+    def _configure_htmx(self, name: str, value: Any) -> None:
+        name = name.replace("_", "-")
+
+        setters = {
+            "target": self.target,
+            "swap": self.swap,
+            "swap-oob": self.swap_oob,
+            "select": self.select,
+            "select-oob": self.select_oob,
+            "trigger": self.trigger,
+            "sync": self.sync,
+            "disable": self.disable,
+            "disinherit": self.disinherit,
+            "push-url": self.push,
+            "replace-url": self.replace,
+            "boost": self.boost,
+            "history": self.history,
+            "history-elt": self.history_elt,
+            "include": self.include,
+            "params": self.params,
+            "encoding": self.encoding,
+            "ext": self.ext,
+            "indicator": self.indicator,
+            "disabled-elt": self.disabled_elt,
+            "confirm": self.confirm,
+            "prompt": self.prompt,
+            "preserve": self.preserve,
+            "ws": self.ws,
+            "sse": self.sse,
+        }
+
+        if name in setters:
+            setters[name](value)
+        elif name in {"get", "post", "put", "patch", "delete"}:
+            self.request(name, value)
+        elif name == "vals":
+            self.vals(value) if isinstance(value, str) else self.vals(**value)
+        elif name == "headers":
+            self.headers(value) if isinstance(value, str) else self.headers(**value)
+        else:
+            self.attr(f"hx-{name}", value)
+
+    # --------------------------------------------------------------
     # Serialization
-    # ------------------------------------------------------------------
+    # --------------------------------------------------------------
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize into the final HTML attribute dictionary."""
-        data: dict[str, Any] = dict(self._attrs)
+        groups = (
+            self.html,
+            self.events,
+            self.hx_events,
+            self.requests,
+            self.swapping,
+            self.triggers,
+            self.navigation,
+            self.requestconfig,
+            self.feedback,
+            self.extensions,
+        )
 
-        if self._id:
-            data["id"] = self._id
+        data: dict[str, Any] = {}
 
-        if self._css_class:
-            data["class"] = self._css_class
-
-        # Request attributes.
-        data.update(self._request_attrs)
-
-        # Typed HTMX attributes.
-        for field_name, html_name in self._ATTRIBUTE_MAP.items():
-            value = getattr(self, field_name)
-
-            if value is None:
-                continue
-
-            if isinstance(value, bool):
-                data[html_name] = str(value).lower()
-            else:
-                data[html_name] = value
-
-        # hx-vals
-        if self._vals:
-            data["hx-vals"] = (
-                self._vals
-                if isinstance(self._vals, str)
-                else json.dumps(self._vals)
-            )
-
-        # hx-headers
-        if self._headers:
-            data["hx-headers"] = (
-                self._headers
-                if isinstance(self._headers, str)
-                else json.dumps(self._headers)
-            )
-
-        # hx-on:*
-        for event, handler in self._on.items():
-            data[f"hx-on:{event}"] = handler
+        for group in groups:
+            data.update(group.to_dict())
 
         return data
 
-    # ------------------------------------------------------------------
-    # Magic Methods
-    # ------------------------------------------------------------------
+    def clear(self) -> Self:
+        for group in (
+            self.html,
+            self.events,
+            self.hx_events,
+            self.requests,
+            self.swapping,
+            self.triggers,
+            self.navigation,
+            self.requestconfig,
+            self.feedback,
+            self.extensions,
+        ):
+            group.clear()
+
+        return self
+
+    @classmethod
+    def from_kwargs(cls, **kwargs: Any) -> Self:
+        return cls().configure(**kwargs)
 
     def __bool__(self) -> bool:
-        return bool(
-            self._id
-            or self._css_class
-            or self._attrs
-            or self._request_attrs
-            or self._vals
-            or self._headers
-            or self._on
-            or any(
-                getattr(self, field_name) is not None
-                for field_name in self._ATTRIBUTE_MAP
-            )
-        )
-
-
-class HTMLAttributeRenderer:
-    """
-    Render HTML attributes into an HTML-safe attribute string.
-
-    This is the single rendering boundary for HTML attributes.
-    """
-
-    @staticmethod
-    def render(
-        attributes: dict[str, Any],
-    ) -> str:
-        parts: list[str] = []
-
-        for name, value in attributes.items():
-            if value is None:
-                continue
-
-            name = escape(
-                str(name),
-                quote=True,
-            )
-
-            if isinstance(value, bool):
-                if value:
-                    parts.append(name)
-                continue
-
-            value = escape(
-                str(value),
-                quote=True,
-            )
-
-            parts.append(
-                f'{name}="{value}"'
-            )
-
-        return " ".join(parts)
+        return bool(self.to_dict())

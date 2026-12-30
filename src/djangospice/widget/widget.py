@@ -100,7 +100,7 @@ class Widget(Executable, Component):
 
     def configure(self) -> None:
         (
-            self.htmx.get(self.url)
+            self.attributes.get(self.url)
             .target(self.get_widget_target())
             .trigger(self.get_refresh_command())
             .swap(self.get_refresh_swap())
@@ -190,14 +190,14 @@ class Widget(Executable, Component):
         content_type: str = "text/html; charset=utf-8",
         template: str | None = None,
         context: dict[str, Any] | None = None,
-        htmx: HTMXHeaders | None = None,) -> Response:
+        htmx_headers: HTMXHeaders | None = None,) -> Response:
         return Response(
             content, 
             status=status, 
             content_type=content_type, 
             template=template, 
             context=context, 
-            htmx=htmx
+            htmx_headers=htmx_headers
         )  
 
     def refresh(self) -> Response:

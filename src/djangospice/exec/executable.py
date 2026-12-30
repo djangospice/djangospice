@@ -3,12 +3,12 @@ from __future__ import annotations
 from typing import Any, ClassVar
 from django.http import HttpRequest
 from slugify import slugify
-from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
 
 from django.apps import apps
 from django.core.exceptions import AppRegistryNotReady, PermissionDenied
 from django.utils.text import camel_case_to_spaces
 from djangospice.core.formatting import snake_case
+from djangospice.exec.url import URL
 from djangospice.http.querystate import QueryState
 from .action import Action, Actions
 from .identity import ClassIdentity
@@ -210,40 +210,68 @@ class Executable:
     # Actions
     # -------------------------------------------------------------
 
-    def get_actions(self) -> list[Action]:
-        return [
-            method.to_action(self)
-            for method in self.get_methods().values()
-        ]
+    def build_action(self, name: str, method: Method) -> Action:
+        """Build an action from a registered executable method."""
 
-    def get_actions_by_group(self, group: str) -> Actions:
-        methods = (
-            method
-            for method in self.get_methods().values()
-            if method.metadata.group == group
+        attributes = method.attributes.to_dict()
+
+        url = attributes.pop("url", None)
+        url_params = attributes.pop("url_params", {})
+
+        http_method = method.method.lower()
+
+        if url is None:
+            url = self.get_method_url(name)
+
+        if url_params:
+            url = URL(**url_params).resolve(url)
+
+        extra_attrs={
+            f"hx-{http_method}": url,
+            **attributes,
+        }
+
+        return Action(
+            name=name,
+            url=url,
+            method=http_method,
+            **extra_attrs
         )
 
+    def get_actions(self) -> list[Action]:
+        """Create actions from registered executable methods."""
+
+        return [
+            self.build_action(name, method)
+            for name, method in self.get_methods().items()
+        ]
+                
+
+    def get_actions_by_group(self, group: str) -> Actions:
+        """Return visible actions belonging to a group, ordered by priority."""
+
         actions = [
-            method.to_action(self)
-            for method in methods
-            if method.metadata.visible
+            action
+            for action in self.get_actions()
+            if action.group == group and action.visible
         ]
 
-        actions = sorted(actions, key=lambda action: action.order)
-
-        return Actions(actions)
+        return Actions(
+            sorted(actions, key=lambda action: action.order)
+        )
 
     # -------------------------------------------------------------
     # URLs
     # -------------------------------------------------------------
 
-    
     @property
     def base_url(self) -> str:
         return self.dispatch_url()
 
     def build_url(self, *, action: str | None = None, state: QueryState | None = None, **params: Any) -> str:
-        state = state or self.query_state
+        """Build an executable URL with query parameters."""
+
+        state = state if state is not None else self.query_state
 
         for name, value in params.items():
             state = state.set(name, value)
@@ -253,23 +281,7 @@ class Executable:
         if action:
             path = f"{path.rstrip('/')}/{action}/"
 
-        parts = urlsplit(path)
-
-        # Merge any existing query parameters.
-        query_params = dict(parse_qsl(parts.query, keep_blank_values=True))
-
-        # QueryState parameters take precedence.
-        query_params.update(state.to_dict())
-
-        query = urlencode(query_params, doseq=True)
-
-        return urlunsplit((
-            parts.scheme,
-            parts.netloc,
-            parts.path,
-            query,
-            parts.fragment,
-        ))
+        return URL(**state.to_dict()).resolve(path)
     
     def get_method_url(self, name: str) -> str:
         self.get_method(name)

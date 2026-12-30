@@ -70,7 +70,7 @@ def safe_reverse(view_name, app_name=None, args=None, kwargs=None, placeholder=F
             )
 
             if placeholder:
-                url = url.replace(kwargs["pk"], "__ID__")
+                url = url.replace(kwargs["pk"], "{id}")
 
             return url
 
