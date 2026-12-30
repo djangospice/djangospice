@@ -164,14 +164,17 @@ class Executable:
 
     def authorize(self) -> None:
 
-        if self.login_required and not self.user.is_authenticated:
-            raise PermissionDenied
+        if self.login_required:
+            if not self.user or not self.user.is_authenticated:
+                raise PermissionDenied
 
-        if self.staff_required and not self.user.is_staff:
-            raise PermissionDenied
+        if self.staff_required:
+            if not self.user or not self.user.is_staff:
+                raise PermissionDenied
 
-        if self.permissions and not self.user.has_perms(self.permissions):
-            raise PermissionDenied
+        if self.permissions:
+            if not self.user or not self.user.has_perms(self.permissions):
+                raise PermissionDenied
 
     # -------------------------------------------------------------
     # Method discovery
