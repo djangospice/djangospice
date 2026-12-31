@@ -1,5 +1,5 @@
 
-from djangospice.exec.action import Action
+from djangospice.exec.actions import Action
 
 from djangospice.core.serializable import Serializable
 

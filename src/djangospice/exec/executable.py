@@ -10,7 +10,7 @@ from django.utils.text import camel_case_to_spaces
 from djangospice.core.formatting import snake_case
 from djangospice.exec.url import URL
 from djangospice.http.querystate import QueryState
-from .action import Action, Actions
+from .actions import Action, Actions
 from .identity import ClassIdentity
 from .method import Method
 
@@ -216,27 +216,19 @@ class Executable:
         attributes = method.attributes.to_dict()
 
         url = attributes.pop("url", None)
-        url_params = attributes.pop("url_params", {})
-
-        http_method = method.method.lower()
+        url_params = attributes.pop("url_params", None)
 
         if url is None:
             url = self.get_method_url(name)
 
-        if url_params:
-            url = URL(**url_params).resolve(url)
-
-        extra_attrs={
-            f"hx-{http_method}": url,
-            **attributes,
-        }
-
-        return Action(
+        return method.action_class(
             name=name,
             url=url,
-            method=http_method,
-            **extra_attrs
+            url_params=url_params,
+            method=method.method.lower(),
+            **attributes,
         )
+
 
     def get_actions(self) -> list[Action]:
         """Create actions from registered executable methods."""
@@ -245,7 +237,7 @@ class Executable:
             self.build_action(name, method)
             for name, method in self.get_methods().items()
         ]
-                
+      
 
     def get_actions_by_group(self, group: str) -> Actions:
         """Return visible actions belonging to a group, ordered by priority."""

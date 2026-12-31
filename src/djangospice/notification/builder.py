@@ -12,7 +12,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from djangospice.exec.action import Action
+from djangospice.exec.actions import Action
 
 from .messages import DatabaseMessage
 from .actionable import Actionable

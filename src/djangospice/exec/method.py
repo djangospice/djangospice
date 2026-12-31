@@ -6,6 +6,7 @@ from functools import update_wrapper
 from inspect import Parameter, signature
 
 from .conf import HTTP_METHODS
+from .actions import Action, Button
 
 
 class Attributes:
@@ -50,7 +51,7 @@ class Attributes:
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self._data!r})"
-    
+
 
 class Method:
     """A class method bound to one HTTP method."""
@@ -60,17 +61,27 @@ class Method:
         func: Callable | None = None,
         *,
         method: str = "GET",
+        action_class: type[Action] = Button,
         **attributes: Any,
     ) -> None:
         self.func: Callable | None = None
         self.name: str | None = None
         self.method = method.upper()
-        self.attributes = Attributes(**attributes)
 
         if self.method not in HTTP_METHODS:
             raise ValueError(
                 f"Unsupported HTTP method: {self.method}"
             )
+
+        if not isinstance(action_class, type) or not issubclass(
+            action_class, Action
+        ):
+            raise TypeError(
+                "action_class must be a subclass of Action."
+            )
+
+        self.action_class = action_class
+        self.attributes = Attributes(**attributes)
 
         if func is not None:
             self._set_function(func)
