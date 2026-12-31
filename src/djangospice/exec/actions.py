@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any, ClassVar, Literal
@@ -39,7 +39,7 @@ class Action(Serializable):
     # Ordering and visibility
     order: int
     visible: bool
-    perms: tuple[str, ...]
+    permissions: tuple[str, ...]
 
     # Semantic styling
     is_danger: bool
@@ -51,14 +51,19 @@ class Action(Serializable):
     # Additional attributes
     extra_attrs: dict[str, Any]
 
+    callback: str | None
+    params: dict[str, Any] | None
+
     url_attribute: ClassVar[str | None] = None
     element: ClassVar[str] = "button"
+    
 
     def __init__(
         self,
         name: str,
         url: str | None = None,
-        url_params: dict[str, Any] | None = None,
+        callback: str | None = None,
+        params: dict[str, Any] | None = None,
         label: str | None = None,
         icon: str | None = None,
         style: ActionStyle = "primary",
@@ -66,7 +71,7 @@ class Action(Serializable):
         method: HTTPMethod = "get",
         order: int = 1,
         visible: bool = True,
-        perms: tuple[str, ...] = (),
+        permissions: tuple[str, ...] = (),
         is_danger: bool = False,
         is_primary: bool = False,
         status: str = "pending",
@@ -77,15 +82,19 @@ class Action(Serializable):
         if method not in {"get", "post"}:
             raise ValueError(f"Unsupported action method: {method}")
 
+        if url is not None and callback is not None:
+            raise ValueError("An action cannot define both url and callback.")
+
         if style not in ACTION_STYLES:
             raise ValueError(f"Invalid action style: {style}")
 
         if label is None:
             label = name.replace("_", " ").replace("-", " ").title()
+            
 
         # Resolve URL parameters.
-        if url is not None and url_params:
-            url = URL(**url_params).resolve(url)
+        if url is not None and params:
+            url = URL(**params).resolve(url)
 
         # Build element-specific attributes.
         attrs = deepcopy(extra_attrs)
@@ -98,6 +107,8 @@ class Action(Serializable):
         values = {
             "name": name,
             "url": url,
+            "callback": callback,
+            "params": deepcopy(params),
             "label": label,
             "icon": icon,
             "style": style,
@@ -105,7 +116,7 @@ class Action(Serializable):
             "method": method,
             "order": order,
             "visible": visible,
-            "perms": tuple(perms),
+            "permissions": tuple(permissions),
             "is_danger": is_danger,
             "is_primary": is_primary,
             "status": status,
@@ -114,6 +125,24 @@ class Action(Serializable):
 
         for key, value in values.items():
             object.__setattr__(self, key, value)
+
+    def with_changes(self, **changes: Any) -> Action:
+        """Return a copy of this action with selected values changed."""
+
+        action = copy(self)
+
+        for name, value in changes.items():
+            if not hasattr(self, name):
+                raise AttributeError(
+                    f"{type(self).__name__} has no attribute '{name}'."
+                )
+
+            if name == "extra_attrs":
+                value = deepcopy(value)
+
+            object.__setattr__(action, name, value)
+
+        return action
 
     def get_url_attribute(self, method: str) -> str | None:
         """Return the HTML attribute used for the action URL."""
