@@ -15,7 +15,7 @@ def response(
     content_type: str = "text/html; charset=utf-8",
     template: str | None = None,
     context: dict[str, Any] | None = None,
-    htmx: HTMXHeaders | None = None,
+    htmx_headers: HTMXHeaders | None = None,
 ) -> Response:
     return Response(
         content, 
@@ -23,7 +23,7 @@ def response(
         content_type=content_type, 
         template=template, 
         context=context, 
-        htmx=htmx
+        htmx_headers=htmx_headers
     )
 
 
@@ -56,7 +56,7 @@ def navigate_to(
 
 def back(request: HttpRequest, fallback: str | None = None):
 
-    if getattr(request, "htmx", False):
+    if getattr(request, "htmx_headers", False):
         url = request.headers.get("HX-Current-URL")
     else:
         url = request.headers.get("Referer")

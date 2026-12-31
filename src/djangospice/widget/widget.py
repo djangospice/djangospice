@@ -41,8 +41,8 @@ class Widget(Executable, Component):
     priority: ClassVar[int] = 100
 
     model: ClassVar[type[Model] | None] = None
-    object_parameter: ClassVar[str] = "selected_id"
-    objects_parameter: ClassVar[str] = "selected_ids"
+    object_parameter: ClassVar[str] = "id"
+    objects_parameter: ClassVar[str] = "ids"
 
     namespace: ClassVar[str] = namespace
 
@@ -100,7 +100,7 @@ class Widget(Executable, Component):
 
     def configure(self) -> None:
         (
-            self.htmx.get(self.url)
+            self.attributes.get(self.url)
             .target(self.get_widget_target())
             .trigger(self.get_refresh_command())
             .swap(self.get_refresh_swap())
@@ -110,11 +110,13 @@ class Widget(Executable, Component):
         if self.request is None:
             return None
 
+        data = self.request.GET.copy()
+
         if self.request.method in {"POST", "PUT", "PATCH"}:
-            return self.request.POST
+            data.update(self.request.POST)
 
-        return self.request.GET
-
+        return data
+    
     def get_value(self, name: str) -> Any:
         data = self.get_data()
         return data.get(name) if data is not None else None
@@ -190,14 +192,14 @@ class Widget(Executable, Component):
         content_type: str = "text/html; charset=utf-8",
         template: str | None = None,
         context: dict[str, Any] | None = None,
-        htmx: HTMXHeaders | None = None,) -> Response:
+        htmx_headers: HTMXHeaders | None = None,) -> Response:
         return Response(
             content, 
             status=status, 
             content_type=content_type, 
             template=template, 
             context=context, 
-            htmx=htmx
+            htmx_headers=htmx_headers
         )  
 
     def refresh(self) -> Response:

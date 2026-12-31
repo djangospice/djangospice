@@ -35,7 +35,7 @@ class Response(HttpResponse):
         content_type: str = "text/html; charset=utf-8",
         template: str | None = None,
         context: Mapping[str, Any] | None = None,
-        htmx: HTMXHeaders | None = None,
+        htmx_headers: HTMXHeaders | None = None,
     ) -> None:
         super().__init__(
             content=content,
@@ -45,7 +45,7 @@ class Response(HttpResponse):
 
         self.template = template
         self.context: dict[str, Any] = dict(context or {})
-        self.htmx = htmx if htmx is not None else HTMXHeaders()
+        self.htmx_headers = htmx_headers if htmx_headers is not None else HTMXHeaders()
 
         self._sync_htmx_headers()
 
@@ -164,11 +164,11 @@ class Response(HttpResponse):
     def _sync_htmx_headers(self) -> None:
         """Synchronize HTMX configuration with Django response headers."""
 
-        for name in self.htmx.get_headers():
+        for name in self.htmx_headers.get_headers():
             if name in self.headers:
                 del self.headers[name]
 
-        for name, value in self.htmx.to_dict().items():
+        for name, value in self.htmx_headers.to_dict().items():
             self.headers[name] = value
 
     def _sync(self) -> Self:
@@ -194,7 +194,7 @@ class Response(HttpResponse):
 
     @property
     def has_htmx(self) -> bool:
-        return bool(self.htmx)
+        return bool(self.htmx_headers)
 
     @property
     def has_template(self) -> bool:
@@ -224,8 +224,8 @@ class Response(HttpResponse):
     def get_content(self) -> str | bytes:
         return self.content
 
-    def get_htmx(self) -> HTMXHeaders:
-        return self.htmx
+    def get_htmx_headers(self) -> HTMXHeaders:
+        return self.htmx_headers
 
     # ------------------------------------------------------------------
     # Response Configuration
@@ -295,24 +295,24 @@ class Response(HttpResponse):
 
     def target(self, selector: str | None) -> Self:
         """Set HX-Retarget."""
-        self.htmx.retarget(selector) if selector else None
+        self.htmx_headers.retarget(selector) if selector else None
         return self._sync()
 
     def swap(self, strategy: str | None) -> Self:
         """Set HX-Reswap."""
         if strategy:
-            self.htmx.reswap(strategy)
+            self.htmx_headers.reswap(strategy)
         return self._sync()
 
     def focus(self, selector: str | None) -> Self:
         """Set HX-Reselect."""
         if selector:
-            self.htmx.focus(selector)
+            self.htmx_headers.focus(selector)
         return self._sync()
 
     def redirect(self, url: str) -> Self:
         """Set HX-Redirect."""
-        self.htmx.redirect(url)
+        self.htmx_headers.redirect(url)
         return self._sync()
 
     def file_url(self, url: str) -> Self:
@@ -320,7 +320,7 @@ class Response(HttpResponse):
 
     def navigate(self, path: str,*, target: str | None = None, swap: str | None = None, select: str | None = None) -> Self:
         """Set HX-Location for client-side navigation."""
-        self.htmx.navigate(
+        self.htmx_headers.navigate(
             path,
             target=target,
             swap=swap,
@@ -330,17 +330,17 @@ class Response(HttpResponse):
 
     def push_url(self, url: str | bool | None = True) -> Self:
         """Set HX-Push-Url."""
-        self.htmx.push(url)
+        self.htmx_headers.push(url)
         return self._sync()
 
     def replace_url(self, url: str | bool | None = True) -> Self:
         """Set HX-Replace-Url."""
-        self.htmx.replace(url)
+        self.htmx_headers.replace(url)
         return self._sync()
 
     def refresh(self, enabled: bool = True) -> Self:
         """Set HX-Refresh."""
-        self.htmx.refresh(enabled)
+        self.htmx_headers.refresh(enabled)
         return self._sync()
 
     # ------------------------------------------------------------------
@@ -349,7 +349,7 @@ class Response(HttpResponse):
 
     def trigger(self, event: str, **payload: Any) -> Self:
         """Trigger an immediate HTMX event."""
-        self.htmx.trigger(event, **payload)
+        self.htmx_headers.trigger(event, **payload)
         return self._sync()
 
     def alert(self, message: str, type: str = "info") -> Self:
@@ -374,12 +374,12 @@ class Response(HttpResponse):
 
     def after_swap(self, event: str, **payload: Any) -> Self:
         """Trigger an event after the swap phase."""
-        self.htmx.swap(event, **payload)
+        self.htmx_headers.swap(event, **payload)
         return self._sync()
 
     def after_settle(self, event: str, **payload: Any) -> Self:
         """Trigger an event after the settle phase."""
-        self.htmx.settle(event, **payload)
+        self.htmx_headers.settle(event, **payload)
         return self._sync()
 
     # ------------------------------------------------------------------
@@ -388,7 +388,7 @@ class Response(HttpResponse):
 
     def htmx_header(self, name: str, value: Any) -> Self:
         """Set an additional custom HTMX response header."""
-        self.htmx.set(name, value)
+        self.htmx_headers.set(name, value)
         return self._sync()
 
     # ------------------------------------------------------------------
