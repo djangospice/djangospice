@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from copy import deepcopy
+from typing import Any, ClassVar, Iterable
 from django.http import HttpRequest
 from slugify import slugify
 
@@ -47,25 +48,48 @@ class Executable:
 
         super().__init__()
 
-
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         cls._configure_identity()
 
-    # --------------------------------------------------------
-    # Lifecycle
-    # --------------------------------------------------------
+    @property
+    def identity(self) -> ClassIdentity:
+        return ClassIdentity.from_object(self)
 
+    @property
+    def identifier(self) -> str:
+        return str(self.identity)
+
+    @property
+    def id(self) -> str:
+        if self.suffix is None:
+            return self.class_name
+
+        return f"{self.class_name}_{self.suffix.lower()}"
+
+    @property
+    def base_url(self) -> str:
+        return self.dispatch_url()
+
+    @property
+    def url(self) -> str:
+        return self.build_url(**self.kwargs)
+
+    @property
+    def query_state(self) -> QueryState:
+        if self.request is None:
+            return QueryState()
+
+        return QueryState.from_querydict(self.request.GET)
+
+    def dispatch_url(self):
+        raise NotImplementedError
+    
     def initialize(self) -> None:
         """Initialize the component."""
 
     def configure(self) -> None:
         """Configure component attributes and interactions."""
-
-
-    # ------------------------------------------------------------------
-    # Bindings
-    # ------------------------------------------------------------------
 
     def set_request(self, request) -> None:
         self.request = request
@@ -76,11 +100,6 @@ class Executable:
 
     def set_property(self, name: str, value: Any) -> None:
         setattr(self, name, value)
-
-
-    # -------------------------------------------------------------
-    # Identity
-    # -------------------------------------------------------------
 
     @classmethod
     def _configure_identity(cls) -> None:
@@ -141,27 +160,11 @@ class Executable:
             cls._identity_class_name()
         ).title()
 
-    @property
-    def identity(self) -> ClassIdentity:
-        return ClassIdentity.from_object(self)
-
-    @property
-    def identifier(self) -> str:
-        return str(self.identity)
-
-    @property
-    def id(self) -> str:
-        if self.suffix is None:
-            return self.class_name
-
-        return f"{self.class_name}_{self.suffix.lower()}"
-
     def visible(self) -> bool:
         if not self.enabled:
             return False
         return True
     
-
     def authorize(self) -> None:
 
         if self.login_required:
@@ -175,10 +178,6 @@ class Executable:
         if self.permissions:
             if not self.user or not self.user.has_perms(self.permissions):
                 raise PermissionDenied
-
-    # -------------------------------------------------------------
-    # Method discovery
-    # -------------------------------------------------------------
 
     @classmethod
     def get_methods(cls) -> dict[str, Method]:
@@ -206,9 +205,57 @@ class Executable:
     def check_method(self, name: str) -> None:
         self.get_method(name)
 
-    # -------------------------------------------------------------
-    # Actions
-    # -------------------------------------------------------------
+    def resolve_callback(self, action: Action) -> Action:
+        """Resolve an action callback into an executable endpoint."""
+
+        callback_name = action.callback
+
+        if not callback_name:
+            return action
+
+        if action.url is not None:
+            raise ValueError(
+                f"Action '{action.name}' cannot define both "
+                "'url' and 'callback'."
+            )
+
+        callback_method = self.get_methods().get(callback_name)
+
+        if callback_method is None:
+            raise ValueError(
+                f"Callback '{callback_name}' is not registered on "
+                f"{type(self).__name__}."
+            )
+
+        url = self.get_method_url(callback_name)
+
+        if action.params:
+            url = URL(**action.params).resolve(url)
+
+        http_method = callback_method.method.lower()
+
+        # Preserve the action's own attributes and add its URL attribute.
+        attributes = deepcopy(action.extra_attrs)
+
+        url_attribute = action.get_url_attribute(http_method)
+
+        if url_attribute:
+            attributes[url_attribute] = url
+
+        return action.with_changes(
+            url=url,
+            params=None,
+            callback=None,
+            method=http_method,
+            extra_attrs=attributes,
+        )
+
+    def resolve_actions(self, actions: Iterable[Action]) -> list[Action]:
+        """Resolve callbacks for a collection of actions."""
+        return [
+            self.resolve_callback(action)
+            for action in actions
+        ]
 
     def build_action(self, name: str, method: Method) -> Action:
         """Build an action from a registered executable method."""
@@ -216,19 +263,28 @@ class Executable:
         attributes = method.attributes.to_dict()
 
         url = attributes.pop("url", None)
-        url_params = attributes.pop("url_params", None)
+        params = attributes.pop("params", None)
+        callback = attributes.pop("callback", None)
 
-        if url is None:
+        if url is not None and callback is not None:
+            raise ValueError(
+                f"Action '{name}' cannot define both "
+                "'url' and 'callback'."
+            )
+
+        if url is None and callback is None:
             url = self.get_method_url(name)
 
-        return method.action_class(
+        action = method.action_class(
             name=name,
             url=url,
-            url_params=url_params,
+            params=params,
+            callback=callback,
             method=method.method.lower(),
             **attributes,
         )
 
+        return self.resolve_callback(action)
 
     def get_actions(self) -> list[Action]:
         """Create actions from registered executable methods."""
@@ -237,7 +293,6 @@ class Executable:
             self.build_action(name, method)
             for name, method in self.get_methods().items()
         ]
-      
 
     def get_actions_by_group(self, group: str) -> Actions:
         """Return visible actions belonging to a group, ordered by priority."""
@@ -251,14 +306,6 @@ class Executable:
         return Actions(
             sorted(actions, key=lambda action: action.order)
         )
-
-    # -------------------------------------------------------------
-    # URLs
-    # -------------------------------------------------------------
-
-    @property
-    def base_url(self) -> str:
-        return self.dispatch_url()
 
     def build_url(self, *, action: str | None = None, state: QueryState | None = None, **params: Any) -> str:
         """Build an executable URL with query parameters."""
@@ -279,18 +326,4 @@ class Executable:
         self.get_method(name)
         return self.build_url(action=name)
 
-    @property
-    def url(self) -> str:
-        return self.build_url(**self.kwargs)
-
-    @property
-    def query_state(self) -> QueryState:
-        if self.request is None:
-            return QueryState()
-
-        return QueryState.from_querydict(self.request.GET)
-
-    def dispatch_url(self):
-        raise NotImplementedError
-
-
+   
