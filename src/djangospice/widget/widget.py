@@ -41,8 +41,8 @@ class Widget(Executable, Component):
     priority: ClassVar[int] = 100
 
     model: ClassVar[type[Model] | None] = None
-    object_parameter: ClassVar[str] = "selected_id"
-    objects_parameter: ClassVar[str] = "selected_ids"
+    object_parameter: ClassVar[str] = "id"
+    objects_parameter: ClassVar[str] = "ids"
 
     namespace: ClassVar[str] = namespace
 
@@ -110,11 +110,13 @@ class Widget(Executable, Component):
         if self.request is None:
             return None
 
+        data = self.request.GET.copy()
+
         if self.request.method in {"POST", "PUT", "PATCH"}:
-            return self.request.POST
+            data.update(self.request.POST)
 
-        return self.request.GET
-
+        return data
+    
     def get_value(self, name: str) -> Any:
         data = self.get_data()
         return data.get(name) if data is not None else None
