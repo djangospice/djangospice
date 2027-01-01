@@ -21,15 +21,15 @@ def _render(content: str) -> SafeString:
 
 
 @register.simple_tag(takes_context=True)
-def live_component(context: template.Context, identifier: str, **kwargs: Any) -> SafeString:
+def component(context: template.Context, identifier: str, **kwargs: Any) -> SafeString:
     """
     Template tag to dynamically render a registered Live component.
 
     Usage:
         {% load live %}
 
-        {% live_component "users:UserList" %}
-        {% live_component "users:UserList" status="active" %}
+        {% component "users:UserList" %}
+        {% component "users:UserList" status="active" %}
     """
     try:
         component_klass = Registry.get(identifier)
@@ -45,7 +45,7 @@ def live_component(context: template.Context, identifier: str, **kwargs: Any) ->
 
     if request is None:
         raise template.TemplateSyntaxError(
-            "The live_component tag requires a request in the "
+            "The component tag requires a request in the "
             "template context."
         )
 
