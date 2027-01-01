@@ -88,6 +88,8 @@ class Command(BaseCommand):
 
         app_count = 0
 
+        self.stdout.write("\nDiscovered application assets:\n")
+
         for app_config in get_app_configs():
             label = app_config.label
             item = discovered.get(label, {})
@@ -103,15 +105,18 @@ class Command(BaseCommand):
             app_count += 1
 
             self.stdout.write(
-                f"{label}: "
-                f"JS={js or '-'} "
-                f"APP={app_asset or '-'} "
-                f"CSS={css or '-'}"
+                self.style.HTTP_INFO(f"  {label}")
             )
+
+            self.stdout.write(f"    JavaScript : {js or '-'}")
+            self.stdout.write(f"    App module : {app_asset or '-'}")
+            self.stdout.write(f"    CSS        : {css or '-'}")
+
+            self.stdout.write("")
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Discovered {app_count} app(s)."
+                f"Discovered {app_count} application(s)."
             )
         )
 
