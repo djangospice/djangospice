@@ -88,7 +88,7 @@ class FormComponent(LiveComponent):
             prefix=self.get_form_prefix(),
         )
 
-        form.live_component = self
+        form.component = self
 
         return form
         
