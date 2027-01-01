@@ -24,7 +24,7 @@ class FormRenderer:
     def get_state_name(bound_field: BoundField) -> str:
         component = getattr(
             bound_field.form,
-            "live_component",
+            "component",
             None,
         )
 
