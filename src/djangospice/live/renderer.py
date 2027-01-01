@@ -74,7 +74,7 @@ class LiveRenderer:
         context.update(self.extra_context)
 
         context.update({
-            "component": self.component,
+            "live_component": self.component,
             "live_id": self.component_id,
             "live_url": self.component.dispatch_url(),
         })
